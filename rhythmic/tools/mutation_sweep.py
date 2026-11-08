@@ -6,14 +6,20 @@ the suite, or a test that only appears to cover the behaviour. See CLAUDE.md,
 
 Run from `rhythmic/`:
 
-    ../.venv/bin/python tools/mutation_sweep.py
+    ../.venv/bin/python tools/mutation_sweep.py            # every mutant: plan close
+    ../.venv/bin/python tools/mutation_sweep.py --changed  # the end-of-task gate
+    ../.venv/bin/python tools/mutation_sweep.py name ...   # named mutants only
 
 Nothing is committed by this script: each source file is restored in a `finally`
-block, and the run ends by asserting `git status` is clean.
+block, and the run ends by asserting `git status` is clean. SIGTERM is turned into
+KeyboardInterrupt so that `finally` still runs when the sweep is killed; SIGKILL
+cannot be caught, so after one check `git status`.
 """
 
 import importlib.util
+import json
 import pathlib
+import signal
 import subprocess
 import sys
 import time
@@ -52,6 +58,8 @@ EXAMS_TESTS = [
     "tests/exams/test_enrolment.py",
     "tests/exams/test_awards.py",
     "tests/exams/test_certification.py",
+    "tests/exams/test_category_import.py",
+    "tests/exams/test_category_import_admin.py",
 ]
 ACCOUNTS_TESTS = [
     "tests/accounts/test_models.py",
@@ -1523,6 +1531,460 @@ MUTANTS = [
         "{% url 'admin:accounts_rosterentry_confirm' %}",
         "",
     ),
+    # --- judge records, Task 11: parsing and the diff ------------------------
+    (
+        "category-parse-fail-importable",
+        "exams/category_import.py",
+        "if category == Category.FAIL:",
+        "if False:",
+    ),
+    (
+        "category-parse-duplicate-last-wins",
+        "exams/category_import.py",
+        "if sagf_id in seen:",
+        "if False:",
+    ),
+    (
+        "category-parse-malformed-crashes",
+        "exams/category_import.py",
+        "except (ValueError, TypeError):",
+        "except TypeError:",
+    ),
+    (
+        # int(None): what csv.DictReader gives for a short row or a wrong header.
+        "category-parse-short-row-crashes",
+        "exams/category_import.py",
+        "except (ValueError, TypeError):",
+        "except ValueError:",
+    ),
+    (
+        # Confirming would create a judge whose id is "" and certify them.
+        "category-parse-accepts-blank-id",
+        "exams/category_import.py",
+        "if not sagf_id:",
+        "if False:",
+    ),
+    (
+        "category-parse-accepts-spaces-as-id",
+        "exams/category_import.py",
+        '(row.get("sagf_id") or "").strip()',
+        '(row.get("sagf_id") or "")',
+    ),
+    (
+        "category-parse-missing-id-crashes",
+        "exams/category_import.py",
+        '(row.get("sagf_id") or "").strip()',
+        'row.get("sagf_id").strip()',
+    ),
+    (
+        # A partly valid file must be rejected whole, or one typo imports the rest.
+        "category-parse-keeps-rows-on-error",
+        "exams/category_import.py",
+        "return parsed_rows if not errors else [], errors",
+        "return parsed_rows, errors",
+    ),
+    (
+        "category-parse-line-numbers-off",
+        "exams/category_import.py",
+        "enumerate(rows, start=2)",
+        "enumerate(rows, start=1)",
+    ),
+    (
+        "category-diff-unchanged-is-supersede",
+        "exams/category_import.py",
+        "elif old_row.category != new_row.category:",
+        "else:",
+    ),
+    (
+        # What the (stored, incoming) pair exists for: with only the incoming row,
+        # drift at the source leaves the recomputed diff identical.
+        "category-diff-incoming-only",
+        "exams/category_import.py",
+        "supercedes.append((old_row, new_row))",
+        "supercedes.append((new_row, new_row))",
+    ),
+    (
+        "category-diff-drops-adds",
+        "exams/category_import.py",
+        "add.append(new_row)",
+        "pass",
+    ),
+    (
+        # Matching a 2021 TWO against a 2025 TWO would cost the judge their floor.
+        "category-load-ignores-cycle",
+        "exams/category_import.py",
+        "Certification.objects.filter(cycle=cycle)",
+        "Certification.objects.all()",
+    ),
+    (
+        "category-load-imported-only",
+        "exams/category_import.py",
+        "Certification.objects.filter(cycle=cycle)",
+        "Certification.objects.filter(cycle=cycle, source=Source.IMPORTED)",
+    ),
+    (
+        "category-load-oldest-wins",
+        "exams/category_import.py",
+        '.order_by("pk")',
+        '.order_by("-pk")',
+    ),
+    # --- judge records, Task 11: apply and the stale check -------------------
+    (
+        "category-apply-skips-adds",
+        "exams/category_import.py",
+        "for row in changes.add:",
+        "for row in []:",
+    ),
+    (
+        "category-apply-skips-supersedes",
+        "exams/category_import.py",
+        "for _old_row, new_row in changes.supercedes:",
+        "for _old_row, new_row in []:",
+    ),
+    (
+        "category-apply-add-wrong-cycle",
+        "exams/category_import.py",
+        "                cycle=cycle,\n"
+        "                certified_by=official,\n"
+        "                source=Source.IMPORTED,\n"
+        "                category=row.category,\n",
+        "                cycle=Cycle.objects.first(),\n"
+        "                certified_by=official,\n"
+        "                source=Source.IMPORTED,\n"
+        "                category=row.category,\n",
+    ),
+    (
+        "category-apply-supersede-wrong-cycle",
+        "exams/category_import.py",
+        "                cycle=cycle,\n"
+        "                certified_by=official,\n"
+        "                source=Source.IMPORTED,\n"
+        "                category=new_row.category,\n",
+        "                cycle=Cycle.objects.first(),\n"
+        "                certified_by=official,\n"
+        "                source=Source.IMPORTED,\n"
+        "                category=new_row.category,\n",
+    ),
+    (
+        "category-apply-supersede-keeps-old-category",
+        "exams/category_import.py",
+        "category=new_row.category,",
+        "category=_old_row.category,",
+    ),
+    (
+        "category-apply-add-reason-undated",
+        "exams/category_import.py",
+        "                category=row.category,\n"
+        '                reason=f"Imported from the SAGF register, {date}",\n',
+        "                category=row.category,\n"
+        '                reason="Imported from the SAGF register",\n',
+    ),
+    (
+        "category-apply-supersede-reason-undated",
+        "exams/category_import.py",
+        "                category=new_row.category,\n"
+        '                reason=f"Imported from the SAGF register, {date}",\n',
+        "                category=new_row.category,\n"
+        '                reason="Imported from the SAGF register",\n',
+    ),
+    (
+        "category-apply-add-duplicates-profile",
+        "exams/category_import.py",
+        "profile, _created = JudgeProfile.objects.get_or_create(sagf_id=row.sagf_id)",
+        "profile = JudgeProfile.objects.create(sagf_id=row.sagf_id)",
+    ),
+    (
+        "category-apply-not-atomic",
+        "exams/category_import.py",
+        "with transaction.atomic():",
+        'with __import__("contextlib").nullcontext():',
+    ),
+    (
+        "category-confirm-no-stale-check",
+        "exams/category_import.py",
+        "if diff_categories(load_categories(cycle), incoming) != preview:",
+        "if False:",
+    ),
+    (
+        # Only the fresh-preview test sees this: every other test expects a refusal.
+        "category-confirm-always-refuses",
+        "exams/category_import.py",
+        "if diff_categories(load_categories(cycle), incoming) != preview:",
+        "if True:",
+    ),
+    (
+        # Survives a fresh-preview test that starts from an empty table.
+        "category-confirm-ignores-database",
+        "exams/category_import.py",
+        "diff_categories(load_categories(cycle), incoming)",
+        "diff_categories([], incoming)",
+    ),
+    (
+        "category-confirm-checks-after-writing",
+        "exams/category_import.py",
+        "    if diff_categories(load_categories(cycle), incoming) != preview:\n"
+        '        raise CategoryChanged("Incoming categories do not match the preview")\n'
+        "\n"
+        "    apply_categories(preview, cycle=cycle, official=official, date=date)\n",
+        "    apply_categories(preview, cycle=cycle, official=official, date=date)\n"
+        "    if diff_categories(load_categories(cycle), incoming) != preview:\n"
+        '        raise CategoryChanged("Incoming categories do not match the preview")\n',
+    ),
+    # --- judge records, Task 11: the session round trip ----------------------
+    (
+        "category-session-pair-swapped",
+        "exams/category_import.py",
+        "(_row_to_dict(old), _row_to_dict(new))",
+        "(_row_to_dict(new), _row_to_dict(old))",
+    ),
+    (
+        # JSON turns a tuple into a list; left as a list, a fresh preview compares
+        # unequal to the recomputed diff and every confirm is refused.
+        "category-session-pair-is-list",
+        "exams/category_import.py",
+        "(_row_from_dict(old), _row_from_dict(new))",
+        "[_row_from_dict(old), _row_from_dict(new)]",
+    ),
+    (
+        "category-session-drops-supersedes",
+        "exams/category_import.py",
+        'for old, new in preview_data["supercedes"]',
+        "for old, new in []",
+    ),
+    (
+        "category-session-drops-adds",
+        "exams/category_import.py",
+        'for row in preview_data["add"]',
+        "for row in []",
+    ),
+    # --- judge records, Task 11: the admin -----------------------------------
+    (
+        "certification-admin-allows-add",
+        "exams/admin.py",
+        "class CertificationAdmin(admin.ModelAdmin):\n"
+        "    def has_add_permission(self, request):\n"
+        "        return False\n",
+        "class CertificationAdmin(admin.ModelAdmin):\n"
+        "    def has_add_permission(self, request):\n"
+        "        return True\n",
+    ),
+    (
+        "certification-admin-allows-change",
+        "exams/admin.py",
+        "class CertificationAdmin(admin.ModelAdmin):\n"
+        "    def has_add_permission(self, request):\n"
+        "        return False\n"
+        "\n"
+        "    def has_change_permission(self, request, obj=None):\n"
+        "        return False\n",
+        "class CertificationAdmin(admin.ModelAdmin):\n"
+        "    def has_add_permission(self, request):\n"
+        "        return False\n"
+        "\n"
+        "    def has_change_permission(self, request, obj=None):\n"
+        "        return True\n",
+    ),
+    (
+        "certification-admin-allows-delete",
+        "exams/admin.py",
+        "    def has_delete_permission(self, request, obj=None):\n"
+        "        return False\n"
+        "\n"
+        "    def get_urls(self):\n",
+        "    def has_delete_permission(self, request, obj=None):\n"
+        "        return True\n"
+        "\n"
+        "    def get_urls(self):\n",
+    ),
+    (
+        "category-admin-import-not-staff-only",
+        "exams/admin.py",
+        "self.admin_site.admin_view(self.import_view)",
+        "self.import_view",
+    ),
+    (
+        # A non-staff client cannot reach this: it could not upload, so nothing is
+        # waiting. Only an official demoted after uploading separates them.
+        "category-admin-confirm-not-staff-only",
+        "exams/admin.py",
+        "self.admin_site.admin_view(require_POST(self.confirm_view))",
+        "require_POST(self.confirm_view)",
+    ),
+    (
+        # CSRF protection does not check GET: any page could confirm an import.
+        "category-admin-confirm-accepts-get",
+        "exams/admin.py",
+        "require_POST(self.confirm_view)",
+        "self.confirm_view",
+    ),
+    (
+        # Empty <select>: `name="cycle"` is still on the page, the cycle's name is not.
+        "category-admin-no-cycles-offered",
+        "exams/admin.py",
+        "forms.ModelChoiceField(queryset=Cycle.objects.all())",
+        "forms.ModelChoiceField(queryset=Cycle.objects.none())",
+    ),
+    (
+        # Excel's byte order mark would otherwise become part of the first header.
+        "category-admin-decodes-without-bom",
+        "exams/admin.py",
+        'decode("utf-8-sig")',
+        'decode("utf-8")',
+    ),
+    (
+        "category-admin-preview-writes",
+        "exams/admin.py",
+        "                    preview = diff_categories(load_categories(cycle), parsed)\n",
+        "                    preview = diff_categories(load_categories(cycle), parsed)\n"
+        '                    __import__("exams.category_import").category_import.apply_categories(preview, cycle=cycle, official=request.user, date=timezone.localdate())\n',
+    ),
+    (
+        "category-admin-preview-ignores-stored",
+        "exams/admin.py",
+        "preview = diff_categories(load_categories(cycle), parsed)",
+        "preview = diff_categories([], parsed)",
+    ),
+    (
+        "category-admin-rejected-file-is-diffed",
+        "exams/admin.py",
+        "                if not errors:\n",
+        "                if True:\n",
+    ),
+    (
+        "category-admin-session-not-stored",
+        "exams/admin.py",
+        'request.session["category_import_preview"] = {',
+        "_ = {",
+    ),
+    (
+        "category-admin-session-stores-first-cycle",
+        "exams/admin.py",
+        '"cycle": cycle.pk,',
+        '"cycle": Cycle.objects.first().pk,',
+    ),
+    (
+        "category-admin-confirm-first-cycle",
+        "exams/admin.py",
+        'Cycle.objects.get(pk=data["cycle"])',
+        "Cycle.objects.first()",
+    ),
+    (
+        "category-admin-confirm-wrong-official",
+        "exams/admin.py",
+        "official=request.user,",
+        'official=type(request.user).objects.order_by("-pk").first(),',
+    ),
+    (
+        "category-admin-confirm-fixed-date",
+        "exams/admin.py",
+        "date=timezone.localdate(),",
+        'date=__import__("datetime").date(2000, 1, 1),',
+    ),
+    (
+        # Survived while the test patched in today's date: the clock and the patch
+        # agreed. The patched date must be one that cannot be today.
+        "category-admin-confirm-reads-the-clock",
+        "exams/admin.py",
+        "date=timezone.localdate(),",
+        'date=__import__("datetime").date.today(),',
+    ),
+    (
+        # The view bypassing the stale check -- confirm_categories' own tests
+        # cannot see which function the view calls.
+        "category-admin-confirm-skips-stale-check",
+        "exams/admin.py",
+        "            confirm_categories(\n"
+        "                incoming,\n"
+        "                cycle=cycle,\n"
+        "                official=request.user,\n"
+        "                date=timezone.localdate(),\n"
+        "                preview=preview,\n"
+        "            )\n",
+        '            __import__("exams.category_import").category_import.apply_categories(\n'
+        "                preview,\n"
+        "                cycle=cycle,\n"
+        "                official=request.user,\n"
+        "                date=timezone.localdate(),\n"
+        "            )\n",
+    ),
+    (
+        "category-admin-stale-crashes",
+        "exams/admin.py",
+        "except CategoryChanged:",
+        "except ZeroDivisionError:",
+    ),
+    (
+        "category-admin-stale-is-silent",
+        "exams/admin.py",
+        'messages.error(request, "The data has changed since the preview.")',
+        "pass",
+    ),
+    (
+        "category-admin-nothing-waiting-crashes",
+        "exams/admin.py",
+        'request.session.pop("category_import_preview", None)',
+        'request.session.pop("category_import_preview")',
+    ),
+    (
+        # A double-click would be told the data changed, which is alarming and wrong.
+        "category-admin-second-confirm-finds-the-preview",
+        "exams/admin.py",
+        'request.session.pop("category_import_preview", None)',
+        'request.session.get("category_import_preview", None)',
+    ),
+    (
+        "category-admin-nothing-waiting-is-silent",
+        "exams/admin.py",
+        'messages.error(request, "No category import to confirm.")',
+        "pass",
+    ),
+    (
+        "category-admin-success-is-silent",
+        "exams/admin.py",
+        'messages.success(request, "Category import confirmed.")',
+        "pass",
+    ),
+    # --- judge records, Task 11: the preview template ------------------------
+    (
+        "category-template-hides-errors",
+        "exams/templates/admin/exams/certification/import.html",
+        "<p>Line {{ error.line }}: {{ error.message }}</p>",
+        "",
+    ),
+    (
+        "category-template-hides-adds",
+        "exams/templates/admin/exams/certification/import.html",
+        "<li>{{ row.sagf_id }} - {{ row.category }}</li>",
+        "",
+    ),
+    (
+        "category-template-swaps-the-supersede",
+        "exams/templates/admin/exams/certification/import.html",
+        "{{ stored.category }} → {{ incoming.category }}",
+        "{{ incoming.category }} → {{ stored.category }}",
+    ),
+    (
+        "category-template-no-confirm-button",
+        "exams/templates/admin/exams/certification/import.html",
+        "{% url 'admin:exams_certification_confirm' %}",
+        "{% url 'admin:exams_certification_import' %}",
+    ),
+    (
+        # Shown after a rejected file, the button would apply an earlier upload
+        # still waiting in the session.
+        "category-template-button-without-a-preview",
+        "exams/templates/admin/exams/certification/import.html",
+        '    <form method="post" action="{% url \'admin:exams_certification_confirm\' %}">\n'
+        "      {% csrf_token %}\n"
+        '      <input type="submit" value="Confirm import">\n'
+        "    </form>\n"
+        "  {% endif %}\n",
+        "  {% endif %}\n"
+        '    <form method="post" action="{% url \'admin:exams_certification_confirm\' %}">\n'
+        "      {% csrf_token %}\n"
+        '      <input type="submit" value="Confirm import">\n'
+        "    </form>\n",
+    ),
 ]
 
 HISTORY_TAILS = {
@@ -1559,7 +2021,72 @@ def write_source(source: pathlib.Path, text: str) -> None:
         )
 
 
-def run_tests(paths: list[str], *, fresh_database: bool) -> int:
+# Git-ignored and rebuilt by running: {"killers": {mutant: test}, "last_clean": sha}.
+STATE_FILE = RHYTHMIC / ".mutation_sweep.json"
+
+# pytest exit codes. 1 is a failing test and 2 a collection error, which is how a
+# mutant that breaks an import dies. 5 is "no tests collected", which objects to
+# nothing. 3 and 4 are pytest or its arguments failing: never evidence about the
+# code, and counting them as kills would report KILLED for a mistyped path.
+KILLING_CODES = {1, 2}
+NO_OBJECTION_CODES = {0, 5}
+
+
+def load_state() -> dict:
+    if STATE_FILE.exists():
+        return json.loads(STATE_FILE.read_text())
+    return {"killers": {}, "last_clean": None}
+
+
+def save_state(state: dict) -> None:
+    STATE_FILE.write_text(json.dumps(state, indent=2, sort_keys=True) + "\n")
+
+
+def first_failure(output: str) -> str | None:
+    """The test named on pytest's first FAILED or ERROR summary line, if any."""
+    for line in output.splitlines():
+        if line.startswith(("FAILED ", "ERROR ")):
+            return line.split(" ", 1)[1].split(" - ", 1)[0]
+    return None
+
+
+def _git(*arguments: str) -> str:
+    return subprocess.run(
+        ["git", *arguments], cwd=RHYTHMIC, capture_output=True, text=True, check=True
+    ).stdout.strip()
+
+
+def changed_files(base: str) -> set[str]:
+    """Paths relative to rhythmic/ that differ from `base`, plus untracked files."""
+    tracked = _git("diff", "--name-only", "--relative", base)
+    untracked = _git("ls-files", "--others", "--exclude-standard")
+    return set(tracked.split()) | set(untracked.split())
+
+
+def needs_running(name: str, target: str, killers: dict, changed: set[str]) -> bool:
+    """Whether this change can have altered this mutant's verdict.
+
+    Run it if the code it breaks changed, if the test that killed it changed, if a
+    conftest above that test changed, or if nothing is known to kill it -- a new
+    entry, or an earlier survivor, which therefore stays visible until it dies.
+
+    Not caught: a test losing its teeth through a change to some other module it
+    happens to rely on. That is what the bare run at plan close is for.
+    """
+    killer = killers.get(name)
+    if killer is None or target in changed:
+        return True
+    killer_file = killer.split("::", 1)[0]
+    if killer_file in changed:
+        return True
+    suffix = "conftest.py"
+    return any(
+        path.endswith(suffix) and killer_file.startswith(path[: -len(suffix)])
+        for path in changed
+    )
+
+
+def run_tests(paths: list[str], *, fresh_database: bool) -> tuple[int, str]:
     """Run `paths` once. `fresh_database` rebuilds the test database first.
 
     `--reuse-db` keeps the sweep fast, but pytest-django then never re-applies
@@ -1590,7 +2117,7 @@ def run_tests(paths: list[str], *, fresh_database: bool) -> int:
         capture_output=True,
         text=True,
     )
-    return result.returncode
+    return result.returncode, result.stdout
 
 
 def _clock(seconds: float) -> str:
@@ -1622,12 +2149,29 @@ def main() -> int:
     # `mutation_sweep.py name ...` runs only the named mutants -- for a review gate,
     # where the new entries are what is in question. The end-of-task run is still
     # the bare command, because only that one can show an OLD mutant surviving.
-    selected = set(sys.argv[1:])
+    #
+    # `--changed` is the end-of-task gate: only the mutants this work can have
+    # affected, measured from the last clean run. `--changed=REF` picks the base.
+    signal.signal(signal.SIGTERM, signal.default_int_handler)
+    arguments = sys.argv[1:]
+    changed_flags = [a for a in arguments if a.split("=")[0] == "--changed"]
+    selected = set(arguments) - set(changed_flags)
     unknown = selected - {name for name, *_ in MUTANTS}
     if unknown:
         print(f"no such mutant: {', '.join(sorted(unknown))}")
         return 2
+    state = load_state()
+    killers = state["killers"]
     chosen = [mutant for mutant in MUTANTS if not selected or mutant[0] in selected]
+    if changed_flags:
+        _, _, ref = changed_flags[0].partition("=")
+        base = ref or state["last_clean"]
+        if base is None:
+            print("no clean run recorded yet: use --changed=REF, or run them all")
+            return 2
+        changed = changed_files(base)
+        chosen = [m for m in chosen if needs_running(m[0], m[1], killers, changed)]
+        print(f"--changed against {base[:10]}: {len(chosen)} of {len(MUTANTS)} mutants")
     survived, unapplied = [], []
     ran = 0
     started = time.monotonic()
@@ -1643,18 +2187,34 @@ def main() -> int:
         try:
             write_source(source, original.replace(before, after, 1))
             fresh = "migrations" in relative_path
-            returncode = 0
-            for batch in batches_for(relative_path):
+            # The last killer goes first. It only reorders the search: a KILLED
+            # holds whichever test objected, and a survivor still faces everything.
+            remembered = killers.get(name)
+            batches = [[remembered]] if remembered else []
+            batches += batches_for(relative_path)
+            killed, killer = False, None
+            for batch in batches:
                 if not batch:
                     continue
-                returncode = run_tests(batch, fresh_database=fresh)
-                if returncode != 0:
+                returncode, output = run_tests(batch, fresh_database=fresh)
+                if returncode in KILLING_CODES:
+                    killed, killer = True, first_failure(output)
                     break
+                # A remembered test may since have been renamed or deleted (exit
+                # code 4). Anywhere else that code means the sweep itself is wrong.
+                if returncode not in NO_OBJECTION_CODES and batch != [remembered]:
+                    raise RuntimeError(f"pytest exited {returncode} for {batch}")
         finally:
             write_source(source, original)
-        if returncode == 0:
+        if killed and killer:
+            killers[name] = killer
+        else:
+            killers.pop(name, None)
+        # Saved per mutant, so an interrupted run keeps what it learned.
+        save_state(state)
+        if not killed:
             survived.append(name)
-        verdict = "SURVIVED" if returncode == 0 else "KILLED"
+        verdict = "KILLED" if killed else "SURVIVED"
         report(position, len(chosen), verdict, name, time.monotonic() - began, started)
 
     mutated_paths = sorted({relative for _, relative, _, _ in MUTANTS})
@@ -1670,7 +2230,12 @@ def main() -> int:
     print(f"\nkilled={ran - len(survived)} survived={len(survived)}")
     for name in survived:
         print(f"  SURVIVED  {name}")
-    return 1 if survived else 0
+    for name in unapplied:
+        print(f"  UNAPPLIED {name}")
+    if not selected and not survived and not unapplied:
+        state["last_clean"] = _git("rev-parse", "HEAD")
+        save_state(state)
+    return 1 if survived or unapplied else 0
 
 
 if __name__ == "__main__":

@@ -31,3 +31,6 @@ rhythmic/media/
 # grants. `.claude/skills/` is shared and stays tracked.
 .claude/settings.local.json
 .claude/settings.local.json.doctor-backup
+
+# Mutation sweep: remembered killers, rebuilt by running it
+rhythmic/.mutation_sweep.json
