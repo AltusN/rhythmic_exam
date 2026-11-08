@@ -219,3 +219,22 @@ def test_an_excel_csv_with_a_byte_order_mark_previews(admin_client):
     response = admin_client.post(url, {"roster": upload, "year": 2027})
     assert response.status_code == 200
     assert b"SAGF-0001" in response.content
+
+
+def test_confirm_refuses_an_official_who_lost_staff(admin_client, admin_user):
+    upload = SimpleUploadedFile(
+        "roster.csv", b"sagf_id,email,levels\nSAGF-0001,b@example.com,1\n"
+    )
+    confirm_url = reverse("admin:accounts_rosterentry_confirm")
+    response = admin_client.post(
+        reverse("admin:accounts_rosterentry_import"),
+        {"roster": upload, "year": 2027},
+    )
+    assert confirm_url.encode() in response.content
+
+    admin_user.is_staff = False
+    admin_user.save()
+
+    admin_client.post(confirm_url)
+
+    assert list(RosterEntry.objects.values_list("sagf_id", flat=True)) == []
