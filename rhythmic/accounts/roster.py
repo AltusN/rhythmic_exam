@@ -48,7 +48,10 @@ def parse_roster(rows: list[dict[str, str]]) -> tuple[list[RosterRow], list[RowE
     errors = []
     seen: dict[str, int] = {}  # Maps sagf_id to line number
     for line, row in enumerate(rows, start=2):
-        sagf_id = row["sagf_id"]
+        sagf_id = (row.get("sagf_id") or "").strip()
+        if not sagf_id:
+            errors.append(RowError(line=line, message="Missing sagf_id"))
+            continue
         if len(sagf_id) > MAX_SAGF_ID:
             errors.append(
                 RowError(
@@ -56,6 +59,7 @@ def parse_roster(rows: list[dict[str, str]]) -> tuple[list[RosterRow], list[RowE
                     message=f"SAGF ID must be at most {MAX_SAGF_ID} characters",
                 )
             )
+            continue
         if sagf_id in seen:
             errors.append(
                 RowError(
@@ -66,7 +70,7 @@ def parse_roster(rows: list[dict[str, str]]) -> tuple[list[RosterRow], list[RowE
             continue
         seen[sagf_id] = line
         levels = []
-        for piece in row["levels"].split(";"):
+        for piece in (row.get("levels") or "").split(";"):
             try:
                 levels.append(int(piece))
             except ValueError:
@@ -76,9 +80,11 @@ def parse_roster(rows: list[dict[str, str]]) -> tuple[list[RosterRow], list[RowE
                     )
                 )
 
-        parsed.append(
-            RosterRow(sagf_id=sagf_id, email=row["email"].lower(), levels=tuple(levels))
-        )
+        email = (row.get("email") or "").strip().lower()
+        if not email:
+            errors.append(RowError(line=line, message="Missing email"))
+            continue
+        parsed.append(RosterRow(sagf_id=sagf_id, email=email, levels=tuple(levels)))
     return ([] if errors else parsed, errors)
 
 

@@ -326,3 +326,38 @@ def test_a_sagf_id_too_long_is_an_error():
 
     assert parsed == []
     assert errors == [RowError(line=3, message="SAGF ID must be at most 20 characters")]
+
+
+@pytest.mark.parametrize("sagf_id", ["", "   ", None])
+def test_a_blank_sagf_id_is_an_error(sagf_id):
+    rows = [
+        {"sagf_id": sagf_id, "email": "valid@example.com", "levels": "1"},
+    ]
+
+    parsed, errors = parse_roster(rows)
+
+    assert parsed == []
+    assert len(errors) == 1
+
+
+def test_a_row_without_levels_is_an_error():
+    rows = [
+        {"sagf_id": "SAGF-0001", "email": "valid@example.com", "levels": None},
+    ]
+
+    parsed, errors = parse_roster(rows)
+
+    assert parsed == []
+    assert len(errors) == 1
+
+
+@pytest.mark.parametrize("email", ["", "   ", None])
+def test_a_blank_email_is_an_error(email):
+    rows = [
+        {"sagf_id": "SAGF-0001", "email": email, "levels": "1"},
+    ]
+
+    parsed, errors = parse_roster(rows)
+
+    assert parsed == []
+    assert len(errors) == 1
