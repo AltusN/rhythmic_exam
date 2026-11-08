@@ -1,12 +1,22 @@
 import csv
 
 from django import forms
-from django.contrib import admin
-from django.shortcuts import render
+from django.contrib import admin, messages
+from django.shortcuts import redirect, render
 from django.urls import path
+from django.utils import timezone
+from django.views.decorators.http import require_POST
 from simple_history.admin import SimpleHistoryAdmin
 
-from exams.category_import import diff_categories, load_categories, parse_categories
+from exams.category_import import (
+    CategoryChanged,
+    confirm_categories,
+    diff_categories,
+    from_session,
+    load_categories,
+    parse_categories,
+    to_session,
+)
 from exams.models import (
     CategoryRequirement,
     Certification,
@@ -129,6 +139,11 @@ class CertificationAdmin(admin.ModelAdmin):
                 self.admin_site.admin_view(self.import_view),
                 name="exams_certification_import",
             ),
+            path(
+                "import/confirm/",
+                self.admin_site.admin_view(require_POST(self.confirm_view)),
+                name="exams_certification_confirm",
+            ),
         ] + super().get_urls()
 
     def import_view(self, request):
@@ -145,6 +160,11 @@ class CertificationAdmin(admin.ModelAdmin):
                 parsed, errors = parse_categories(rows)
                 if not errors:
                     preview = diff_categories(load_categories(cycle), parsed)
+                    request.session["category_import_preview"] = {
+                        "cycle": cycle.pk,
+                        **to_session(parsed, preview),
+                    }
+
         else:
             form = CategoryImportForm()
         return render(
@@ -157,6 +177,29 @@ class CertificationAdmin(admin.ModelAdmin):
                 "errors": errors,
             },
         )
+
+    def confirm_view(self, request):
+        data = request.session.pop("category_import_preview", None)
+        if not data:
+            messages.error(request, "No category import to confirm.")
+            return redirect("admin:exams_certification_import")
+
+        incoming, preview = from_session(data)
+        cycle = Cycle.objects.get(pk=data["cycle"])
+        try:
+            confirm_categories(
+                incoming,
+                cycle=cycle,
+                official=request.user,
+                date=timezone.localdate(),
+                preview=preview,
+            )
+        except CategoryChanged:
+            messages.error(request, "The data has changed since the preview.")
+            return redirect("admin:exams_certification_import")
+
+        messages.success(request, "Category import confirmed.")
+        return redirect("admin:exams_certification_changelist")
 
 
 class CategoryImportForm(forms.Form):
