@@ -763,13 +763,33 @@ test shown red and each review mutant killed:
   - The error test first uploaded `INVALID,1` and went red for the wrong reason:
     `parse_categories` does not check the shape of an `sagf_id`, so the file was valid.
 
-**Remaining:** confirm — the session write inside the `not errors` branch (`to_session`
-plus the cycle's pk), a POST-only confirm URL, `official=request.user`, `date` from
-`timezone.localdate()`, the stale check via `confirm_categories`, and nothing-waiting.
-Then the catalogue entries and the sweep. **Also noted, not urgent:** the `Sitting` delete
-test (`test_admin.py`, `test_a_sitting_cannot_be_deleted_through_the_admin`) asserts
-only `exists()`, which a malformed payload satisfies; it wants the `403` the new
-certification delete test asserts — a `test(exams):` backfill.
+**Finished 2026-11-08: confirm `1efc706`, parser fixes `9e7ef45`, catalogue `36b3787`.** 61
+mutants, all killed. As built:
+
+- **The confirm view** pops the session entry, refetches the cycle by pk, and calls
+  `confirm_categories` with `official=request.user` and `timezone.localdate()`. POST-only,
+  behind `admin_view`, with a message on every outcome.
+- **Staff-only is pinned by demoting the official after the upload.** A non-staff client has
+  nothing waiting, so `category-admin-confirm-not-staff-only` survived until then.
+- **The confirm button is pinned both ways**: present with a preview, absent after a rejected
+  file, where it would apply an earlier upload still in the session.
+- **The double-click is safe without `pop`**, because the stale check sees the first click's
+  rows. `pop` is what makes the second click say the true thing. Its test asserts the message
+  alone: a table assertion cannot separate the mutant.
+- **Three survivors left deliberately, and out of the catalogue:** both redirect destinations
+  (no recorded consequence) and `{% csrf_token %}` (the test client skips CSRF; the first real
+  click would 403, loudly, writing nothing).
+- **Two real parser bugs came from feeding it bad input by hand, not from mutants:** `int(None)`
+  crashed on a short row, and a blank `sagf_id` parsed cleanly and would have certified a judge
+  with no id. Blank covers `""`, spaces and a missing column, one parametrized test.
+- **`atomic()` is pinned by a good row followed by a bad one**, too long for the column. In the
+  other order nothing is written before the failure and the assertion proves nothing.
+
+**Also noted, not urgent:** the `Sitting` delete test (`test_admin.py`,
+`test_a_sitting_cannot_be_deleted_through_the_admin`) asserts only `exists()`, which a
+malformed payload satisfies; it wants the `403` the new certification delete test asserts —
+a `test(exams):` backfill. The roster's confirm route has no test for `admin_view` either, and
+`parse_roster` has both parser bugs above, measured 2026-11-08.
 
 | test | asserts |
 |---|---|

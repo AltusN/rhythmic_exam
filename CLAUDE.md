@@ -661,11 +661,31 @@ reloaded row, because a change POST can 302 without saving.
 at the component percentage, F9 by absence of any level comparison, and F10/F11/F12 by
 the two-exam split and the dated exam.
 
-**Next action: Task 11 of the judge-records plan**, the category import — **paused
-2026-11-07 before confirm**; the plan's Task 11 section records where it stands and the
-decisions taken. Functions `219b62f`; the locked `CertificationAdmin` `b56da69`; session
-round trip `3a955f3`; upload and preview `ea196d0`. Confirm is next, then the catalogue
-and the sweep.
+**Next action: the roster parser backfill, then Task 12 of the judge-records plan**, the
+enrolment and certification admin. `parse_roster` has both defects Task 11's review found
+in `parse_categories` — measured 2026-11-08, not inferred: a blank or all-spaces `sagf_id`
+parses cleanly, and a short row crashes the upload (`AttributeError` on a missing `levels`
+or `email`, `TypeError` on a missing id). Same fix shape, his to write.
+
+**Task 11 landed, confirm `1efc706`, parser fixes `9e7ef45`, catalogue and sweep changes
+`36b3787`.** The plan's Task 11 section has the detail. Worth carrying into Task 12:
+
+- **Confirm-style routes need a demoted official to test `admin_view`.** A non-staff client
+  cannot upload, so nothing is waiting and the "nothing to confirm" branch writes nothing
+  whether or not the guard exists. Upload as staff, set `is_staff = False`, then POST.
+- **A patched date must not be today.** Patching `localdate` to 2026-11-08 on 2026-11-08 let
+  `date.today()` survive: the clock and the patch agreed. Claude had said that mutant was
+  dead without running it.
+- **`pytest.raises` around the input a function must survive enshrines the crash.** A short
+  row was written as `raises(TypeError)`, which is green on the bug and red on the fix. It
+  is right only where raising is the contract, or where the failure is setup, as in the
+  failed-import test.
+- **Read where a red fired.** Three reds this task looked right and were not: a test that
+  never POSTed to confirm, a crash in the setup above the action, and a green caused by a
+  form given `request.FILES` as its `data`. A failure above the action says nothing about it.
+- **Mutants only test code that exists.** Short rows and blank ids were found by feeding the
+  parser bad input by hand, after its 29 original review mutants had left only one harmless
+  survivor.
 **Task 10 landed, `7a1befa`** (catalogue `ddfdf52`): upload → preview → confirm in the
 roster admin, Altus writing again after Part A. Five deviations from the plan are recorded
 in it (`92b2176`). Three findings worth carrying into Task 11, which has the same shape:
@@ -807,13 +827,20 @@ and that is a property to preserve rather than a coincidence. `scoring/ruff.toml
 frameworks inside `scoring/`; nothing bans `scoring` from the Django side, so the boundary
 in that direction is held by keeping the join in one file where a reviewer can see it.
 
-**`rhythmic/tools/mutation_sweep.py` exists and should be run at the end of every
-task from now on.** It breaks one claim at a time and checks that a test objects; a
-SURVIVED mutant is a change to the code nobody noticed. Run from `rhythmic/`:
+**`rhythmic/tools/mutation_sweep.py` is the end-of-task gate, in its `--changed` form;
+the bare run moved to plan close** (agreed 2026-11-08, when a gate passed thirty minutes).
+It breaks one claim at a time and checks that a test objects; a SURVIVED mutant is a
+change to the code nobody noticed. Run from `rhythmic/`, on committed code, and leave the
+tree alone while it runs:
 
 ```bash
-../.venv/bin/python tools/mutation_sweep.py
+../.venv/bin/python tools/mutation_sweep.py --changed  # end of task
+../.venv/bin/python tools/mutation_sweep.py            # plan close
 ```
+
+After Task 11, the 61 mutants of the category import: **61 killed, 0 survived, 0 unapplied**,
+across two runs on `9e7ef45`. The catalogue now holds 244; the full-run figure below predates
+them.
 
 Latest run, after Task 10 of the judge-records plan: **183 mutants, 183 killed, 0
 survived, 0 unapplied** in 25m10s, 43 of them the roster import's. After Task 8 it was

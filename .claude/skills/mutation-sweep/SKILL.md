@@ -8,11 +8,42 @@ description: Use when running rhythmic/tools/mutation_sweep.py, adding mutants t
 Run from `rhythmic/`:
 
 ```bash
-../.venv/bin/python tools/mutation_sweep.py
+../.venv/bin/python tools/mutation_sweep.py --changed       # end of task
+../.venv/bin/python tools/mutation_sweep.py --changed=REF   # the same, from REF
+../.venv/bin/python tools/mutation_sweep.py                 # plan close
+../.venv/bin/python tools/mutation_sweep.py name ...        # named mutants
 ```
 
 It breaks one claim at a time and checks that a test objects. A SURVIVED mutant is a
-change to the code nobody noticed.
+change to the code nobody noticed. It mutates the working tree: run it on committed code,
+and don't edit or run tests until it finishes.
+
+## Gating cheaply: remembered killers and `--changed`
+
+Added 2026-11-08 (`36b3787`), when a gate passed thirty minutes. Measured: 85% of the run was
+13 admin mutants at a median 71s, walking every exams file to reach a killer in the last one.
+
+**The last killing test runs first**, from the git-ignored `.mutation_sweep.json`. An admin
+mutant went from 73.4s to 2.0s. It only reorders the search, so it cannot change a verdict.
+A remembered test that was renamed or deleted exits 4 and falls through to the normal search.
+
+**`--changed` selects** mutants whose target changed since the last clean run, whose killer's
+test file or a `conftest.py` above it changed, or that have no killer: new entries and earlier
+survivors. It cannot see a test losing its teeth through a change to some other module it
+relies on; the bare run at plan close is for that. Only a clean bare or `--changed` run records
+`last_clean`, so a fresh clone needs one bare run, or `--changed=REF`.
+
+**A new test file must be added to `EXAMS_TESTS` (or its app's list).** Left off, its tests
+never run and every mutant it would kill reports SURVIVED. Task 11 lost an hour to that: 43
+false survivors at 77s each. Suspect it when survivors are many and slow at the same time.
+
+**Only exit codes 1 and 2 count as a kill.** 0 and 5 object to nothing; 3 and 4 mean pytest or
+its arguments failed, and raise. Any non-zero used to be a kill, so a mistyped path would have
+reported KILLED throughout.
+
+**Stop a run with SIGINT or SIGTERM, never `kill -9`.** SIGTERM is translated to
+KeyboardInterrupt so the `finally` restores the file. Before that, a `timeout` left a mutant in
+the tree. Don't pipe it through `head` either: that ends the run early.
 
 ## Scoping and the survivor guard
 
