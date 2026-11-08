@@ -1174,14 +1174,58 @@ MUTANTS = [
     (
         "roster-email-not-lowercased",
         "accounts/roster.py",
-        'email=row["email"].lower(), levels=tuple(levels)',
-        'email=row["email"], levels=tuple(levels)',
+        '(row.get("email") or "").strip().lower()',
+        '(row.get("email") or "").strip()',
     ),
     (
         "roster-levels-split-on-comma",
         "accounts/roster.py",
-        'row["levels"].split(";")',
-        'row["levels"].split(",")',
+        '(row.get("levels") or "").split(";")',
+        '(row.get("levels") or "").split(",")',
+    ),
+    (
+        # A blank id is an entry no real judge can ever match.
+        "roster-parse-accepts-blank-id",
+        "accounts/roster.py",
+        "if not sagf_id:",
+        "if False:",
+    ),
+    (
+        "roster-parse-accepts-spaces-as-id",
+        "accounts/roster.py",
+        '(row.get("sagf_id") or "").strip()',
+        '(row.get("sagf_id") or "")',
+    ),
+    (
+        "roster-parse-missing-id-crashes",
+        "accounts/roster.py",
+        '(row.get("sagf_id") or "").strip()',
+        'row.get("sagf_id").strip()',
+    ),
+    (
+        # csv.DictReader gives None for a column a short row does not reach.
+        "roster-parse-missing-levels-crashes",
+        "accounts/roster.py",
+        '(row.get("levels") or "").split(";")',
+        'row.get("levels").split(";")',
+    ),
+    (
+        "roster-parse-accepts-blank-email",
+        "accounts/roster.py",
+        "if not email:",
+        "if False:",
+    ),
+    (
+        "roster-parse-accepts-spaces-as-email",
+        "accounts/roster.py",
+        '(row.get("email") or "").strip().lower()',
+        '(row.get("email") or "").lower()',
+    ),
+    (
+        "roster-parse-missing-email-crashes",
+        "accounts/roster.py",
+        '(row.get("email") or "").strip().lower()',
+        'row.get("email").strip().lower()',
     ),
     (
         # The plan's review gate: a second row silently replaces the first.
