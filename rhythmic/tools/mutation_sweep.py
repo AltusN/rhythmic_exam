@@ -1441,6 +1441,14 @@ MUTANTS = [
         "self.import_view",
     ),
     (
+        # A non-staff client cannot reach this: it could not upload, so nothing is
+        # waiting. Only an official demoted after uploading separates them.
+        "roster-admin-confirm-not-staff-only",
+        "accounts/admin.py",
+        "self.admin_site.admin_view(require_POST(self.confirm_view))",
+        "require_POST(self.confirm_view)",
+    ),
+    (
         # CSRF protection does not check GET: any page could confirm an import.
         "roster-admin-confirm-accepts-get",
         "accounts/admin.py",
