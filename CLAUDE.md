@@ -661,8 +661,8 @@ reloaded row, because a change POST can 302 without saving.
 at the component percentage, F9 by absence of any level comparison, and F10/F11/F12 by
 the two-exam split and the dated exam.
 
-**Next action: one full bare sweep to fill the killer cache and record `last_clean`, then
-Task 12 of the judge-records plan**, the enrolment and certification admin. `parse_roster`
+**Next action: Task 12 of the judge-records plan**, the enrolment and certification admin.
+The killer cache is full and `last_clean` recorded, so `--changed` is the gate. `parse_roster`
 had both defects Task 11's review found in `parse_categories`, measured rather than inferred
 and fixed in `708d661`; a blank email is refused there too.
 
@@ -837,9 +837,9 @@ tree alone while it runs:
 ../.venv/bin/python tools/mutation_sweep.py            # plan close
 ```
 
-After Task 11, the 61 mutants of the category import: **61 killed, 0 survived, 0 unapplied**,
-across two runs on `9e7ef45`. The catalogue now holds 244; the full-run figure below predates
-them.
+Latest full run, 2026-11-08 after Task 11 and the roster backfill: **252 mutants, 252 killed,
+0 survived, 0 unapplied** in 28m26s with an almost empty cache. The next full run should be
+much quicker. The figures below are older.
 
 Latest run, after Task 10 of the judge-records plan: **183 mutants, 183 killed, 0
 survived, 0 unapplied** in 25m10s, 43 of them the roster import's. After Task 8 it was
