@@ -785,11 +785,10 @@ mutants, all killed. As built:
 - **`atomic()` is pinned by a good row followed by a bad one**, too long for the column. In the
   other order nothing is written before the failure and the assertion proves nothing.
 
-**Also noted, not urgent:** the `Sitting` delete test (`test_admin.py`,
-`test_a_sitting_cannot_be_deleted_through_the_admin`) asserts only `exists()`, which a
-malformed payload satisfies; it wants the `403` the new certification delete test asserts —
-a `test(exams):` backfill. The roster's confirm route has no test for `admin_view` either, and
-`parse_roster` has both parser bugs above, measured 2026-11-08.
+**Backfilled 2026-11-08:** `parse_roster` had both parser bugs above, fixed in `708d661`, and
+the roster's confirm route is now pinned to staff. **A `403` on the `Sitting` delete test was
+proposed and dropped:** `exams-admin-sitting-deletable` already dies on its `exists()`, and a
+delete confirmation has no field that could go missing, so no mutant reaches the gap.
 
 | test | asserts |
 |---|---|

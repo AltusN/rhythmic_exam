@@ -661,11 +661,10 @@ reloaded row, because a change POST can 302 without saving.
 at the component percentage, F9 by absence of any level comparison, and F10/F11/F12 by
 the two-exam split and the dated exam.
 
-**Next action: the roster parser backfill, then Task 12 of the judge-records plan**, the
-enrolment and certification admin. `parse_roster` has both defects Task 11's review found
-in `parse_categories` — measured 2026-11-08, not inferred: a blank or all-spaces `sagf_id`
-parses cleanly, and a short row crashes the upload (`AttributeError` on a missing `levels`
-or `email`, `TypeError` on a missing id). Same fix shape, his to write.
+**Next action: one full bare sweep to fill the killer cache and record `last_clean`, then
+Task 12 of the judge-records plan**, the enrolment and certification admin. `parse_roster`
+had both defects Task 11's review found in `parse_categories`, measured rather than inferred
+and fixed in `708d661`; a blank email is refused there too.
 
 **Task 11 landed, confirm `1efc706`, parser fixes `9e7ef45`, catalogue and sweep changes
 `36b3787`.** The plan's Task 11 section has the detail. Worth carrying into Task 12:
