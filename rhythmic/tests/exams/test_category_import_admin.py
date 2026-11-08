@@ -238,3 +238,15 @@ def test_confirm_refuses_an_official_who_lost_staff(admin_client, admin_user, cy
     confirm_url = reverse("admin:exams_certification_confirm")
     response = admin_client.post(confirm_url, follow=True)
     assert list(Certification.objects.values_list("judge__sagf_id", flat=True)) == []
+
+
+def test_an_excel_csv_with_a_byte_order_mark_previews(admin_client, cycle):
+    uploaded_file = SimpleUploadedFile(
+        "categories.csv", b"\xef\xbb\xbfsagf_id,category\nSAGF-0002,1\n"
+    )
+    response = admin_client.post(
+        reverse("admin:exams_certification_import"),
+        {"categories": uploaded_file, "cycle": cycle.pk},
+    )
+    assert response.status_code == 200
+    assert b"SAGF-0002" in response.content

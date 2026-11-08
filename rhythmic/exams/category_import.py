@@ -60,12 +60,15 @@ def parse_categories(rows):
     errors = []
     seen: dict[str, int] = {}
     for line, row in enumerate(rows, start=2):
-        sagf_id = row.get("sagf_id")
+        sagf_id = (row.get("sagf_id") or "").strip()
+        if not sagf_id:
+            errors.append(RowError(line=line, message="Missing sagf_id"))
+            continue
         try:
             category = Category(int(row.get("category")))
             if category == Category.FAIL:
                 raise ValueError("Category 5 is invalid")
-        except ValueError:
+        except (ValueError, TypeError):
             errors.append(
                 RowError(line=line, message=f"Invalid category: {row.get('category')}")
             )

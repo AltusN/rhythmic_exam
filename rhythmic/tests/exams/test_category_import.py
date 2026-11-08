@@ -2,6 +2,7 @@ import json
 from datetime import date
 
 import pytest
+from django.db import DataError
 
 import exams.category_import as category_import
 from accounts.models import JudgeProfile
@@ -9,6 +10,7 @@ from exams.awards import Category
 from exams.category_import import (
     CategoryChanges,
     CategoryRow,
+    apply_categories,
     diff_categories,
     load_categories,
     parse_categories,
@@ -275,3 +277,34 @@ def test_a_session_roundtrip_keeps_the_preview_intact():
 
     assert restored_incoming == incoming
     assert restored_preview == preview
+
+
+def test_a_short_row_is_an_error():
+    rows, errors = parse_categories([{"sagf_id": "SAGF-0001", "category": None}])
+    assert rows == []
+    assert len(errors) == 1
+
+
+@pytest.mark.parametrize("sagf_id", ["", "   ", None])
+def test_a_blank_sagf_id_is_an_error(sagf_id):
+    rows, errors = parse_categories([{"sagf_id": sagf_id, "category": 1}])
+    assert rows == []
+    assert len(errors) == 1
+
+
+@pytest.mark.django_db
+def test_a_failed_import_writes_nothing(cycle, official):
+    changes = CategoryChanges(
+        add=[
+            CategoryRow(sagf_id="SAGF-0001", category=Category.ONE),
+            CategoryRow(sagf_id="x" * 21, category=Category.ONE),
+        ],
+        supercedes=[],
+    )
+
+    with pytest.raises(DataError):
+        apply_categories(
+            changes, cycle=cycle, official=official, date=date(2026, 11, 4)
+        )
+
+    assert Certification.objects.filter(cycle=cycle).count() == 0
