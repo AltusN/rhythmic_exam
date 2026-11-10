@@ -809,6 +809,23 @@ Subject: `feat(exams): import current categories from the SAGF register`
 **Files:**
 - Modify: `exams/admin.py`, `tests/exams/test_admin.py`
 
+**Decided 2026-11-10, before writing:**
+
+- **Anonymity is procedural, not enforced.** The stock `Sitting` admin already pairs judge
+  and `candidate_number` (`Sitting.__str__`, the view-only detail page), so any staff user
+  can match them. The spec asks that *the review screen* show a number; that is what this
+  task tests. Enforcing it means splitting staff permissions — its own plan, not this one.
+- **The review list has no stored bounds to read.** `certify` computes examination category,
+  floor, cap and suggestion inline and stores them only on the `Certification`, which a
+  submitted sitting does not have yet. Step 3 starts by extracting that computation into a
+  read-only function both `certify` and the review list call; `test_certification.py` is the
+  net for the refactor.
+- **Open for Step 4: the suggestion can go stale between GET and POST.** A category import
+  in between can move the floor; accepting the shown default with no reason then trips
+  `ck_certification_departure_has_reason` as a 500. Task 10/11's stale-preview shape.
+
+Order: enrolment (Step 2) first — self-contained, the import view's shape without the session.
+
 - [ ] **Step 1: Write the failing tests**
 
 - [ ] **Step 2: Enrolment form** — a custom admin view: judge, exam, optional override
