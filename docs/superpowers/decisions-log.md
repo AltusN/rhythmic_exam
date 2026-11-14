@@ -532,3 +532,66 @@ before he starts the next task.
   substitution must be contiguous, and mutating the `@` line alone would raise
   `NameError` and kill the mutant for the wrong reason.
 
+
+
+## Judge-records plan, Tasks 8–10
+
+Moved here from the root `CLAUDE.md` on 2026-11-14.
+
+**Task 10 landed, `7a1befa`** (catalogue `ddfdf52`): upload → preview → confirm in the
+roster admin, Altus writing again after Part A. Five deviations from the plan are recorded
+in it (`92b2176`). Three findings worth carrying into Task 11, which has the same shape:
+
+- **A diff that records only the destination cannot detect drift at the source.**
+  `change` held incoming rows, so an edit to a judge already in the diff left the
+  recomputed diff identical and the stale check passed — a correct `!=` over data that
+  could not see the edit. It now holds `(stored, incoming)` pairs. The stale test found
+  this by staying `DID NOT RAISE` against a correct check.
+- **An empty list meant both "no rows" and "file rejected".** `parse_roster` returns `[]`
+  on any error; the view diffed it, and one typo previewed as *remove every judge*. F10
+  in roster form. Any import must branch on the error half of the tuple before diffing.
+- **`count()` cannot see a write that balances.** The plan's dry-run test seeded one
+  judge and uploaded another — one add, one remove — so a preview that *applied* left the
+  count unchanged and passed. Assert the table as a literal. Likewise `ModelAdmin` is one
+  instance for every request: a preview kept on `self` was shown to the next official,
+  and the test only went red because another test had run first.
+
+The view is POST-only for confirm (CSRF does not check GET), reads the preview from the
+session as recorded rather than recomputing it, decodes uploads as `utf-8-sig` for
+Excel, and takes the official from `HistoryRequestMiddleware` — no `official`
+parameter. Templates are re-indented with `djhtml` (`df6586f`), the only formatter here
+that understands `{% %}` nesting.
+
+**Task 9 landed, `6c0ebaa`**: `certify` re-reads the sitting under `select_for_update()`
+and guards the locked row, then builds the award from frozen bands, the live §2.6 table
+and the judge's history in recording order. The end-to-end test was green and six lines
+were still unchecked, all about judges *with a past* -- history ignored, anyone's
+history, newest-first, no previous cycle, an untrimmed reason, and storing the
+suggestion instead of the official's choice. Each got its own test, and two of those
+tests first passed for the wrong reason: the history test was killed by the departure
+constraint until the official was given a reason, and the "latest" test spread its two
+certifications across cycles, so there was nothing to choose between. The sweep is
+140/140 in 19m; it now prints progress per mutant (`cace116`).
+
+**Task 8 landed, `c809931`**:
+`Certification` with six check constraints, one per rule, each test shown red against
+its own constraint; `Sitting` lost `certified_at`, `certified_by` and `outcome`, so who
+certified a sitting lives in one place. The tests build rows from a valid-row helper
+(`_exam`, `_imported`) and override one key, because with six constraints on one table
+a hand-built row is easily refused for a second reason -- `category=23` in the helper
+and a range test refused by the departure rule were both caught that way. A CHECK
+passes on NULL, which made `__range` cover nullable columns for free and is why the
+departure rule depends on the computed-values rule guaranteeing `suggested_category`. Part A (Tasks 1–7) landed 2026-09-25, written by Claude at Altus's request
+(see "One deliberate exception" above): `JudgeProfile` and `RosterEntry` in `accounts`;
+`Cycle` and `CategoryRequirement` as rows; the pure eligibility rule and `enrol`, with a
+random `candidate_number` and a recorded override; the component aspect frozen onto items
+and results; and `exams/awards.py`, the §2.6 examination category and the award bounds.
+Then the developer guide and sample data
+(`docs/superpowers/specs/2026-11-04-developer-guide-and-samples-design.md`, after the
+judge-records plan closes at Task 13), then Plan 2 (sign-in), then the React island last.
+
+**Two things Part A found that the plan did not.** `test_roster_levels_round_trip` was
+dropped: it asserted that a Postgres array keeps its order, which no mutant of this code
+can break. And `enrol` needed two tests the plan omitted — the open-sitting check and
+the submitted-sitting retake — because the pure rule's tests exercise the boolean, never
+the query that computes it.

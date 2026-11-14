@@ -162,3 +162,27 @@ Two from Task 6:
 Both are **documentation tests**: they record a claim for whoever later proposes
 changing it. Don't manufacture a catalogue entry for one, and don't read the absence of
 a mutant as a gap in the suite — that is what separates it from a SURVIVED.
+
+
+## Sweep history worth keeping
+
+Moved here from the root `CLAUDE.md` on 2026-11-14.
+
+The thirteen `exams/admin.py` mutants' nine permission flips anchor on each
+class's comment line, because the guard methods are identical and the sweep replaces
+only the first match; reword a comment and its mutants report `UNAPPLIED`.
+
+**`list_filter` survived twelve runs because the obvious test cannot kill it.** The
+admin's `lookup_allowed` accepts a lookup on any local field, so `?aspect=DB` filters
+the changelist with or without `list_filter` — measured, 1 row of 4 both ways. What the
+line adds is the sidebar, whose links read `?aspect__exact=DA`; the test asserts that
+string. Assert on what the code adds, not on the framework behaviour beside it. The
+run was 266s after Task 10, up from 205s — the thirteen admin mutants at 4-6s each.
+
+**The sweep runs the likely killer first** (`142bf81`). Cheapest-file-first was
+optimising the wrong thing: under `-x` a mutant costs the distance to the test that
+objects, not the price of the files ahead of it, and the admin mutants were each
+running 46 tests that cannot fail before reaching the twelve that can. `batches_for`
+guesses a test file from the mutated module's name, falls back to the app scope, and
+finally to everything still unrun — correctness in the fallback, speed in the guess.
+137s to 99s, verdicts unchanged.
