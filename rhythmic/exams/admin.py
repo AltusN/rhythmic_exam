@@ -8,6 +8,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 from simple_history.admin import SimpleHistoryAdmin
 
+from accounts.models import User
 from exams.category_import import (
     CategoryChanged,
     confirm_categories,
@@ -17,6 +18,7 @@ from exams.category_import import (
     parse_categories,
     to_session,
 )
+from exams.enrolment import EnrolmentRefused, enrol
 from exams.models import (
     CategoryRequirement,
     Certification,
@@ -120,6 +122,46 @@ class SittingAdmin(SimpleHistoryAdmin):
     def has_delete_permission(self, request, obj=None):
         return False
 
+    def get_urls(self):
+        return [
+            path(
+                "enrol/",
+                self.admin_site.admin_view(self.enrol_view),
+                name="exams_sitting_enrol",
+            )
+        ] + super().get_urls()
+
+    def enrol_view(self, request):
+        refusals = []
+
+        if request.method == "POST":
+            form = EnrolmentForm(request.POST)
+            if form.is_valid():
+                try:
+                    enrol(
+                        judge=form.cleaned_data["judge"],
+                        exam=form.cleaned_data["exam"],
+                        official=request.user,
+                        override_reason=form.cleaned_data["override_reason"],
+                    )
+                except EnrolmentRefused as refused:
+                    refusals = refused.refusals
+                else:
+                    messages.success(request, "Enrolment successful.")
+                    return redirect("admin:exams_sitting_changelist")
+        else:
+            form = EnrolmentForm()
+
+        return render(
+            request,
+            "admin/exams/sitting/enrol.html",
+            {
+                **self.admin_site.each_context(request),
+                "form": form,
+                "refusals": refusals,
+            },
+        )
+
 
 @admin.register(Certification)
 class CertificationAdmin(admin.ModelAdmin):
@@ -205,3 +247,11 @@ class CertificationAdmin(admin.ModelAdmin):
 class CategoryImportForm(forms.Form):
     categories = forms.FileField()
     cycle = forms.ModelChoiceField(queryset=Cycle.objects.all())
+
+
+class EnrolmentForm(forms.Form):
+    judge = forms.ModelChoiceField(
+        queryset=User.objects.filter(judge_profile__isnull=False)
+    )
+    exam = forms.ModelChoiceField(queryset=Exam.objects.all())
+    override_reason = forms.CharField(widget=forms.Textarea, required=False)

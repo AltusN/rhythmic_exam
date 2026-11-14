@@ -1,0 +1,17 @@
+{% extends "admin/base_site.html" %}
+
+{% block content %}
+<h1>Enroll Sitting</h1>
+{% if refusals %}
+<ul>
+    {% for refusal in refusals %}
+    <li>{{ refusal.value }}</li>
+    {% endfor %}
+</ul>
+{% endif %}
+<form method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button type="submit">Enroll</button>
+</form>
+{% endblock %}
