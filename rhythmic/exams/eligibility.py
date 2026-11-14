@@ -20,6 +20,10 @@ class Refusal(enum.Enum):
     ALREADY_ENROLLED = "Already enrolled for this exam"
 
 
+# These mark a state that must not exist, not a judgement an official may overrule
+NON_OVERRIDABLE_REFUSALS = frozenset({Refusal.ALREADY_ENROLLED})
+
+
 def refusals(
     *,
     roster_levels: Sequence[int] | None,

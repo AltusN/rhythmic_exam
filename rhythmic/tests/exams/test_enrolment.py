@@ -197,3 +197,16 @@ def test_a_submitted_sitting_does_not_block_a_retest(cycles, judge, official):
     Sitting.objects.create(judge=judge, exam=exam, status=Status.SUBMITTED)
 
     assert enrol(judge, exam, official=official).status == Status.PENDING
+
+
+@pytest.mark.django_db
+def test_a_reason_does_not_override_an_open_enrolment(cycles, judge, official):
+    exam = _practical(2026)
+    _on_roster(2026)
+    enrol(judge, exam, official=official)
+
+    with pytest.raises(EnrolmentRefused) as refused:
+        enrol(judge, exam, official=official, override_reason="A reason")
+
+    assert Refusal.ALREADY_ENROLLED in refused.value.refusals
+    assert Sitting.objects.count() == 1

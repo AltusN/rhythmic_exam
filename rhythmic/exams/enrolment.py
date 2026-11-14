@@ -9,7 +9,7 @@ itself lives there and touches no database.
 from django.db import transaction
 
 from accounts.models import JudgeProfile, RosterEntry
-from exams.eligibility import Refusal, refusals
+from exams.eligibility import NON_OVERRIDABLE_REFUSALS, Refusal, refusals
 from exams.models import Cycle, Exam, ExamKind, Sitting, Status
 
 
@@ -58,7 +58,7 @@ def enrol(
             ).exists(),
             exam_is_practical=exam.kind == ExamKind.PRACTICAL,
         )
-        if found and not reason:
+        if (found and not reason) or any(r in NON_OVERRIDABLE_REFUSALS for r in found):
             raise EnrolmentRefused(found)
 
         # An override is recorded only when there was something to override; a
