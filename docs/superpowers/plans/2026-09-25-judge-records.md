@@ -826,6 +826,12 @@ Subject: `feat(exams): import current categories from the SAGF register`
 
 Order: enrolment (Step 2) first — self-contained, the import view's shape without the session.
 
+**Found 2026-11-14, after Step 2: `ALREADY_ENROLLED` can be overridden.** It is one refusal
+among the others, so any override reason clears it. Measured in a scratch copy: two `enrol`
+calls with the same reason leave **two open sittings** for one judge on one exam. In the
+admin that is an official resubmitting the form with the reason still filled in. Fix it
+before Step 3, test first.
+
 - [ ] **Step 1: Write the failing tests**
 
 - [ ] **Step 2: Enrolment form** — a custom admin view: judge, exam, optional override
