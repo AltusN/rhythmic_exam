@@ -887,6 +887,27 @@ MUTANTS = [
         "",
     ),
     (
+        # Any refusal waved through: the off-roster, blank-reason and retest tests.
+        "enrol-refuses-nothing-without-reason",
+        "exams/enrolment.py",
+        "        if (found and not reason) or any(",
+        "        if any(",
+    ),
+    (
+        # A reason clears ALREADY_ENROLLED, so a resubmitted override form makes a
+        # second open sitting -- the defect 1468467 fixed.
+        "enrol-reason-overrides-open-sitting",
+        "exams/enrolment.py",
+        " or any(r in NON_OVERRIDABLE_REFUSALS for r in found):",
+        ":",
+    ),
+    (
+        "non-overridable-set-empty",
+        "exams/eligibility.py",
+        "NON_OVERRIDABLE_REFUSALS = frozenset({Refusal.ALREADY_ENROLLED})",
+        "NON_OVERRIDABLE_REFUSALS = frozenset()",
+    ),
+    (
         "candidate-number-constant",
         "exams/models/sitting.py",
         "    return secrets.token_hex(4).upper()",
