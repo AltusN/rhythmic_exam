@@ -1128,8 +1128,8 @@ MUTANTS = [
     (
         "certify-theory-allowed",
         "exams/certification.py",
-        "        if sitting.exam.kind != ExamKind.PRACTICAL:",
-        "        if False:",
+        "    if sitting.exam.kind != ExamKind.PRACTICAL:",
+        "    if False:",
     ),
     (
         "certify-results-check-forgets-av",
@@ -1187,8 +1187,8 @@ MUTANTS = [
     (
         "certify-examination-stored-as-suggested",
         "exams/certification.py",
-        "examination_category=examination,",
-        "examination_category=bounds.suggested,",
+        "examination_category=assessment.examination,",
+        "examination_category=assessment.bounds.suggested,",
     ),
     # Both FKs into Sitting CASCADE, so this one click erases every mark and grade.
     ("exams-admin-sitting-deletable", "exams/admin.py", *_allow(_SITTING, "delete")),
