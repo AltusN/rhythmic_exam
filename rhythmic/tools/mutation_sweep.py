@@ -60,6 +60,7 @@ EXAMS_TESTS = [
     "tests/exams/test_certification.py",
     "tests/exams/test_category_import.py",
     "tests/exams/test_category_import_admin.py",
+    "tests/exams/test_enrolement_form_lists_refusals.py",
 ]
 ACCOUNTS_TESTS = [
     "tests/accounts/test_models.py",
@@ -2037,6 +2038,66 @@ MUTANTS = [
         '      <input type="submit" value="Confirm import">\n'
         "    </form>\n",
     ),
+    # --- The enrolment view (judge records, Task 12). One killer each, all in
+    # test_enrolement_form_lists_refusals.py. Deliberately absent: the success
+    # redirect, whose removal only changes the official's next screen; the
+    # double-submit it seemed to guard against is enrol's own defect, since a
+    # double-click sends both POSTs before either redirect arrives.
+    (
+        # A signed-in non-staff user would reach the form and could enrol anyone.
+        "sitting-admin-enrol-not-staff-only",
+        "exams/admin.py",
+        "self.admin_site.admin_view(self.enrol_view)",
+        "self.enrol_view",
+    ),
+    (
+        # The official overrides blind: refused, but told nothing of why.
+        "sitting-admin-enrol-swallows-refusals",
+        "exams/admin.py",
+        "refusals = refused.refusals",
+        "refusals = []",
+    ),
+    (
+        # The override names nobody; ck_sitting_override_has_official_and_reason
+        # refuses the row, so the official gets a 500. Anchored on the next line:
+        # the category confirm passes official=request.user too.
+        "sitting-admin-enrol-no-official",
+        "exams/admin.py",
+        "official=request.user,\n"
+        '                        override_reason=form.cleaned_data["override_reason"],',
+        "official=None,\n"
+        '                        override_reason=form.cleaned_data["override_reason"],',
+    ),
+    (
+        # Records a reason the official never typed. Non-blank, so the check
+        # constraint accepts it; only the stored-reason assertion objects.
+        "sitting-admin-enrol-fixed-reason",
+        "exams/admin.py",
+        'override_reason=form.cleaned_data["override_reason"],',
+        'override_reason="override",',
+    ),
+    (
+        # The page renders with no fields at all. Killed by the GET's name="judge".
+        "sitting-admin-enrol-form-missing",
+        "exams/admin.py",
+        '"form": form,\n                "refusals": refusals,',
+        '"refusals": refusals,',
+    ),
+    (
+        # A user without a profile is offered; choosing one raises JudgeHasNoProfile
+        # through the view as a 500 instead of a form error.
+        "sitting-admin-enrol-any-user",
+        "exams/admin.py",
+        "User.objects.filter(judge_profile__isnull=False)",
+        "User.objects.all()",
+    ),
+    (
+        # Prints Refusal.NOT_ON_ROSTER, Python's name, instead of the official's text.
+        "sitting-admin-enrol-prints-enum-name",
+        "exams/templates/admin/exams/sitting/enrol.html",
+        "{{ refusal.value }}",
+        "{{ refusal }}",
+    ),
 ]
 
 HISTORY_TAILS = {
@@ -2095,8 +2156,18 @@ def save_state(state: dict) -> None:
 
 
 def first_failure(output: str) -> str | None:
-    """The test named on pytest's first FAILED or ERROR summary line, if any."""
-    for line in output.splitlines():
+    """The test named on pytest's first FAILED or ERROR summary line, if any.
+
+    Only lines after the summary header count. A captured log record starts with
+    its padded level name, so Django's `ERROR    django.request:log.py:283 Internal
+    Server Error` matched too, and every mutant producing a 500 remembered a log
+    line as its killer -- pytest then refused it as an argument (exit 4) and the
+    mutant paid the full search on every run. Found 2026-11-14, Task 12.
+    """
+    _, header, summary = output.partition("short test summary info")
+    if not header:
+        return None
+    for line in summary.splitlines():
         if line.startswith(("FAILED ", "ERROR ")):
             return line.split(" ", 1)[1].split(" - ", 1)[0]
     return None
