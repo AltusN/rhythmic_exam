@@ -1,0 +1,36 @@
+{% extends "admin/base_site.html" %}
+{% block title %}Review Sitting{% endblock %}
+{% block content %}
+<h1>Review Sitting</h1>
+<table id="review">
+    <thead>
+        <tr>
+            <th>Candidate Number</th>
+            <th>DA</th>
+            <th>DB</th>
+            <th>AV</th>
+            <th>EX</th>
+            <th>Examination</th>
+            <th>Floor</th>
+            <th>Cap</th>
+            <th>Suggested</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for row in rows %}
+        <tr>
+            <td>{{ row.candidate_number }}</td>
+            <td>{{ row.assessment.results.DA.grade }}</td>
+            <td>{{ row.assessment.results.DB.grade }}</td>
+            <td>{{ row.assessment.results.AV.grade }}</td>
+            <td>{{ row.assessment.results.EX.grade }}</td>
+            <td>{{ row.assessment.examination.label }}</td>
+            <td>{{ row.assessment.bounds.floor.label | default:"-" }}</td>
+            <td>{{ row.assessment.bounds.cap.label | default:"-" }}</td>
+            <td>{{ row.assessment.bounds.suggested.label }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+{% endblock %}

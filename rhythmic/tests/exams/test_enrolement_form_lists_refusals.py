@@ -51,7 +51,9 @@ def test_the_enrolment_form_overrides_with_a_reason(
     assert sitting.override_reason == "a reason to override"
 
 
-@pytest.mark.parametrize("url_name", ["admin:exams_sitting_enrol"])
+@pytest.mark.parametrize(
+    "url_name", ["admin:exams_sitting_enrol", "admin:exams_sitting_review"]
+)
 @pytest.mark.django_db
 def test_certification_views_require_staff(url_name, client, django_user_model):
     user = django_user_model.objects.create_user(username="user", password="password")

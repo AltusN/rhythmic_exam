@@ -18,6 +18,7 @@ from exams.category_import import (
     parse_categories,
     to_session,
 )
+from exams.certification import assess
 from exams.enrolment import EnrolmentRefused, enrol
 from exams.models import (
     CategoryRequirement,
@@ -27,8 +28,10 @@ from exams.models import (
     Cycle,
     Exam,
     ExamComponent,
+    ExamKind,
     GradeBandRow,
     MarkingTableRow,
+    Status,
 )
 from exams.models.sitting import ComponentResult, Sitting, SittingItem
 
@@ -128,7 +131,12 @@ class SittingAdmin(SimpleHistoryAdmin):
                 "enrol/",
                 self.admin_site.admin_view(self.enrol_view),
                 name="exams_sitting_enrol",
-            )
+            ),
+            path(
+                "review/",
+                self.admin_site.admin_view(self.review_view),
+                name="exams_sitting_review",
+            ),
         ] + super().get_urls()
 
     def enrol_view(self, request):
@@ -159,6 +167,28 @@ class SittingAdmin(SimpleHistoryAdmin):
                 **self.admin_site.each_context(request),
                 "form": form,
                 "refusals": refusals,
+            },
+        )
+
+    def review_view(self, request):
+        sittings = Sitting.objects.filter(
+            status=Status.SUBMITTED, exam__kind=ExamKind.PRACTICAL
+        )
+        rows = []
+        for sitting in sittings:
+            assessment = assess(sitting)
+            rows.append(
+                {
+                    "candidate_number": sitting.candidate_number,
+                    "assessment": assessment,
+                }
+            )
+        return render(
+            request,
+            "admin/exams/sitting/review.html",
+            {
+                **self.admin_site.each_context(request),
+                "rows": rows,
             },
         )
 

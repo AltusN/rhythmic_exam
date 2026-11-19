@@ -1,3 +1,4 @@
+import re
 from decimal import Decimal
 
 import pytest
@@ -390,3 +391,99 @@ def test_certification_cannot_be_deleted_through_the_admin(admin_client, certifi
     response = admin_client.post(url, {"post": "yes"})
 
     assert response.status_code == 403
+
+
+@pytest.mark.django_db
+def test_the_review_list_hides_the_judge(admin_client, submitted_practical):
+    sitting = submitted_practical
+    sitting.judge.username = "peanuts"
+    sitting.judge.first_name = "Zedebee"
+    sitting.judge.last_name = "Quibble-Farnsworth"
+    sitting.judge.email = "zedebee@example.com"
+    sitting.judge.save()
+
+    url = reverse("admin:exams_sitting_review")
+    response = admin_client.get(url)
+
+    assert response.status_code == 200
+    sagf_id = sitting.judge.judge_profile.sagf_id
+    body = response.content.decode()
+    candidate = Sitting.objects.get(pk=sitting.pk).candidate_number
+
+    assert "Zedebee" not in body
+    assert "Quibble-Farnsworth" not in body
+    assert "zedebee@example.com" not in body
+    assert "peanuts" not in body
+    assert sagf_id not in body
+    assert candidate in body
+
+
+@pytest.mark.django_db
+def test_the_review_list_shows_the_assessment(admin_client, submitted_practical):
+    sitting = submitted_practical
+
+    url = reverse("admin:exams_sitting_review")
+    # Update the AV component result to "Pass" before fetching the review page so that the columns can differ
+    ComponentResult.objects.filter(sitting=sitting, aspect="AV").update(
+        grade_name="Pass"
+    )
+    response = admin_client.get(url)
+
+    assert response.status_code == 200
+    body = response.content.decode()
+    body = re.search(r'<table id="review">(.*?)</table>', body, re.S).group(1)
+    cells = re.findall(r"<td>(.*?)</td>", body)
+    candidate = Sitting.objects.get(pk=sitting.pk).candidate_number
+
+    assert cells == [
+        candidate,
+        "Excellent",
+        "Very Good",
+        "Pass",
+        "Very Good",
+        "Category 4",
+        "-",
+        "Category 3",
+        "Category 4",
+    ]
+
+
+@pytest.mark.django_db
+def test_the_review_list_shows_only_submitted_practicals(
+    admin_client, submitted_practical, django_user_model
+):
+    sitting = submitted_practical
+
+    other_user = django_user_model.objects.create_user(
+        username="other-candidate", password="x"
+    )
+
+    pending = Sitting.objects.create(
+        judge=other_user,
+        exam=sitting.exam,
+        status=Status.PENDING,
+    )
+
+    theory_exam = Exam.objects.create(
+        level=sitting.exam.level,
+        year=sitting.exam.year,
+        kind=ExamKind.THEORY,
+    )
+    submitted_theory = Sitting.objects.create(
+        judge=other_user,
+        exam=theory_exam,
+        status=Status.SUBMITTED,
+    )
+
+    url = reverse("admin:exams_sitting_review")
+    response = admin_client.get(url)
+
+    body = response.content.decode()
+    included = Sitting.objects.get(pk=sitting.pk).candidate_number
+    pending_number = pending.candidate_number
+    theory_number = submitted_theory.candidate_number
+
+    assert response.status_code == 200
+    assert included in body
+    assert pending_number not in body
+    assert theory_number not in body

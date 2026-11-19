@@ -24,6 +24,12 @@ class Category(enum.IntEnum):
     FOUR = 4
     FAIL = 5
 
+    @property
+    def label(self) -> str:
+        if self is Category.FAIL:
+            return "Fail"
+        return f"Category {self.value}"
+
 
 class BandsDisagree(ValueError):
     """DA and DB were frozen with different bands, so no band set can grade their
