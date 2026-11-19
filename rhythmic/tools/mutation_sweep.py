@@ -2121,8 +2121,10 @@ MUTANTS = [
     ),
     # --- The review list (judge records, Task 12 Step 3). Killers are in
     # test_admin.py unless noted. The fixture's AV and EX grades, and its cap
-    # and suggestion, were equal until the test set AV to Pass; the two swap
-    # mutants below survived until then.
+    # and suggestion, were equal until the test set AV to Pass; column swaps
+    # survived until then. The per-column template swaps (AV/EX, DA showing DB)
+    # went with the refactor that loops over Aspect.values: there is one grade
+    # cell left to swap, and grades-reordered breaks its source instead.
     (
         # Killed by require_staff[admin:exams_sitting_review], in the enrolment file.
         "sitting-admin-review-not-staff-only",
@@ -2144,38 +2146,30 @@ MUTANTS = [
         "status=Status.SUBMITTED, exam__kind=ExamKind.PRACTICAL",
         "status=Status.SUBMITTED",
     ),
+    # Retired: sitting-admin-review-prints-profile. While the template was handed
+    # the whole Assessment, {{ row.assessment.profile }} printed the SAGF ID and
+    # only test_the_review_list_hides_the_judge stood in the way. The view now
+    # passes display values alone, so no template edit can reach the judge and the
+    # mutant has nothing left to break. Bringing it back takes two edits -- the
+    # Assessment into the context and a template line printing it -- and the
+    # anonymity test still kills that pair.
     (
-        # SAGF ID through JudgeProfile.__str__: the Assessment carries the profile,
-        # so dropping the judge from the context does not put it out of reach.
-        "sitting-admin-review-prints-profile",
-        "exams/templates/admin/exams/sitting/review.html",
-        "<td>{{ row.candidate_number }}</td>",
-        "<td>{{ row.candidate_number }}</td><td hidden>{{ row.assessment.profile }}</td>",
-    ),
-    (
-        "sitting-admin-review-swaps-av-ex",
-        "exams/templates/admin/exams/sitting/review.html",
-        "<td>{{ row.assessment.results.AV.grade }}</td>\n"
-        "            <td>{{ row.assessment.results.EX.grade }}</td>",
-        "<td>{{ row.assessment.results.EX.grade }}</td>\n"
-        "            <td>{{ row.assessment.results.AV.grade }}</td>",
-    ),
-    (
-        "sitting-admin-review-da-shows-db",
-        "exams/templates/admin/exams/sitting/review.html",
-        "results.DA.grade",
-        "results.DB.grade",
+        # Grade cells come from Aspect.values, the one place the column order lives.
+        "sitting-admin-review-grades-reordered",
+        "exams/admin.py",
+        "for aspect in Aspect.values",
+        "for aspect in reversed(Aspect.values)",
     ),
     (
         "sitting-admin-review-cap-shows-suggestion",
-        "exams/templates/admin/exams/sitting/review.html",
-        "bounds.cap.label",
-        "bounds.suggested.label",
+        "exams/admin.py",
+        '"cap": assessment.bounds.cap,',
+        '"cap": assessment.bounds.suggested,',
     ),
     (
         "sitting-admin-review-drops-floor",
         "exams/templates/admin/exams/sitting/review.html",
-        '<td>{{ row.assessment.bounds.floor.label | default:"-" }}</td>',
+        '<td>{{ row.floor.label | default:"-" }}</td>',
         "",
     ),
     (
@@ -2190,8 +2184,24 @@ MUTANTS = [
         # Prints the IntEnum's number, so a fail would read as "5".
         "sitting-admin-review-examination-unlabelled",
         "exams/templates/admin/exams/sitting/review.html",
-        "examination.label",
-        "examination",
+        "row.examination.label",
+        "row.examination",
+    ),
+    # --- Category.label. Killers are the rows of test_a_category_labels_itself in
+    # test_awards.py; no fixture anywhere renders a fail, so before that test the
+    # first mutant survived all 204 exams tests.
+    (
+        "category-label-fail-reads-as-category-5",
+        "exams/awards.py",
+        '        if self is Category.FAIL:\n            return "Fail"\n',
+        "",
+    ),
+    (
+        # The boundary neighbour: only the FOUR row objects.
+        "category-label-four-reads-as-fail",
+        "exams/awards.py",
+        "if self is Category.FAIL:",
+        "if self >= Category.FOUR:",
     ),
 ]
 
