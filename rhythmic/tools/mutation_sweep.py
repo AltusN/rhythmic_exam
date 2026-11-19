@@ -2119,6 +2119,80 @@ MUTANTS = [
         "{{ refusal.value }}",
         "{{ refusal }}",
     ),
+    # --- The review list (judge records, Task 12 Step 3). Killers are in
+    # test_admin.py unless noted. The fixture's AV and EX grades, and its cap
+    # and suggestion, were equal until the test set AV to Pass; the two swap
+    # mutants below survived until then.
+    (
+        # Killed by require_staff[admin:exams_sitting_review], in the enrolment file.
+        "sitting-admin-review-not-staff-only",
+        "exams/admin.py",
+        "self.admin_site.admin_view(self.review_view)",
+        "self.review_view",
+    ),
+    (
+        # A pending sitting reaches assess and raises ResultsIncomplete: a 500.
+        "sitting-admin-review-any-status",
+        "exams/admin.py",
+        "status=Status.SUBMITTED, exam__kind=ExamKind.PRACTICAL",
+        "exam__kind=ExamKind.PRACTICAL",
+    ),
+    (
+        # A submitted theory sitting raises NotAPracticalSitting: a 500.
+        "sitting-admin-review-any-kind",
+        "exams/admin.py",
+        "status=Status.SUBMITTED, exam__kind=ExamKind.PRACTICAL",
+        "status=Status.SUBMITTED",
+    ),
+    (
+        # SAGF ID through JudgeProfile.__str__: the Assessment carries the profile,
+        # so dropping the judge from the context does not put it out of reach.
+        "sitting-admin-review-prints-profile",
+        "exams/templates/admin/exams/sitting/review.html",
+        "<td>{{ row.candidate_number }}</td>",
+        "<td>{{ row.candidate_number }}</td><td hidden>{{ row.assessment.profile }}</td>",
+    ),
+    (
+        "sitting-admin-review-swaps-av-ex",
+        "exams/templates/admin/exams/sitting/review.html",
+        "<td>{{ row.assessment.results.AV.grade }}</td>\n"
+        "            <td>{{ row.assessment.results.EX.grade }}</td>",
+        "<td>{{ row.assessment.results.EX.grade }}</td>\n"
+        "            <td>{{ row.assessment.results.AV.grade }}</td>",
+    ),
+    (
+        "sitting-admin-review-da-shows-db",
+        "exams/templates/admin/exams/sitting/review.html",
+        "results.DA.grade",
+        "results.DB.grade",
+    ),
+    (
+        "sitting-admin-review-cap-shows-suggestion",
+        "exams/templates/admin/exams/sitting/review.html",
+        "bounds.cap.label",
+        "bounds.suggested.label",
+    ),
+    (
+        "sitting-admin-review-drops-floor",
+        "exams/templates/admin/exams/sitting/review.html",
+        '<td>{{ row.assessment.bounds.floor.label | default:"-" }}</td>',
+        "",
+    ),
+    (
+        # None.label is a failed lookup, rendered "" rather than None, so
+        # default_if_none never fires and the cell comes out blank.
+        "sitting-admin-review-floor-default-if-none",
+        "exams/templates/admin/exams/sitting/review.html",
+        'floor.label | default:"-"',
+        'floor.label | default_if_none:"-"',
+    ),
+    (
+        # Prints the IntEnum's number, so a fail would read as "5".
+        "sitting-admin-review-examination-unlabelled",
+        "exams/templates/admin/exams/sitting/review.html",
+        "examination.label",
+        "examination",
+    ),
 ]
 
 HISTORY_TAILS = {
