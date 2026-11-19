@@ -34,6 +34,7 @@ from exams.models import (
     Status,
 )
 from exams.models.sitting import ComponentResult, Sitting, SittingItem
+from questions.models import Aspect
 
 
 class ExamComponentInline(admin.TabularInline):
@@ -180,7 +181,13 @@ class SittingAdmin(SimpleHistoryAdmin):
             rows.append(
                 {
                     "candidate_number": sitting.candidate_number,
-                    "assessment": assessment,
+                    "examination": assessment.examination,
+                    "floor": assessment.bounds.floor,
+                    "cap": assessment.bounds.cap,
+                    "suggested": assessment.bounds.suggested,
+                    "grades": [
+                        assessment.results[aspect].grade for aspect in Aspect.values
+                    ],
                 }
             )
         return render(

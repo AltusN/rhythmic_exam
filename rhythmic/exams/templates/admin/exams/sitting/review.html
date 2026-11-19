@@ -20,14 +20,13 @@
         {% for row in rows %}
         <tr>
             <td>{{ row.candidate_number }}</td>
-            <td>{{ row.assessment.results.DA.grade }}</td>
-            <td>{{ row.assessment.results.DB.grade }}</td>
-            <td>{{ row.assessment.results.AV.grade }}</td>
-            <td>{{ row.assessment.results.EX.grade }}</td>
-            <td>{{ row.assessment.examination.label }}</td>
-            <td>{{ row.assessment.bounds.floor.label | default:"-" }}</td>
-            <td>{{ row.assessment.bounds.cap.label | default:"-" }}</td>
-            <td>{{ row.assessment.bounds.suggested.label }}</td>
+            {% for grade in row.grades %}
+                <td>{{ grade }}</td>
+            {% endfor %}
+            <td>{{ row.examination.label }}</td>
+            <td>{{ row.floor.label | default:"-" }}</td>
+            <td>{{ row.cap.label | default:"-" }}</td>
+            <td>{{ row.suggested.label }}</td>
         </tr>
         {% endfor %}
     </tbody>
