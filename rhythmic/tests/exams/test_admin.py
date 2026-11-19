@@ -480,7 +480,7 @@ def test_the_review_list_shows_only_submitted_practicals(
 
     body = response.content.decode()
     included = Sitting.objects.get(pk=sitting.pk).candidate_number
-    pending_number = pending.candidate_number
+    pending_number = Sitting.objects.get(pk=pending.pk).candidate_number
     theory_number = submitted_theory.candidate_number
 
     assert response.status_code == 200

@@ -266,3 +266,15 @@ def test_floor_and_cap_never_coexist():
     for examination, (shape, history) in itertools.product(Category, shapes.items()):
         bounds = _bounds(examination, *history)
         assert bounds.floor is None or bounds.cap is None, (examination, shape)
+
+
+@pytest.mark.parametrize(
+    "category,expected",
+    [
+        (Category.ONE, "Category 1"),
+        (Category.FOUR, "Category 4"),
+        (Category.FAIL, "Fail"),
+    ],
+)
+def test_a_category_labels_itself(category, expected):
+    assert category.label == expected
