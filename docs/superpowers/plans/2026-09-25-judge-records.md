@@ -832,17 +832,17 @@ calls with the same reason leave **two open sittings** for one judge on one exam
 admin that is an official resubmitting the form with the reason still filled in. Fix it
 before Step 3, test first.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
-- [ ] **Step 2: Enrolment form** — a custom admin view: judge, exam, optional override
+- [x] **Step 2: Enrolment form** — a custom admin view: judge, exam, optional override
   reason. On `EnrolmentRefused` it re-renders listing the refusals, and the reason field is
   how the official overrides.
 
-- [ ] **Step 3: Review list** — submitted practical sittings, showing `candidate_number`, the
+- [x] **Step 3: Review list** — submitted practical sittings, showing `candidate_number`, the
   four grades, examination category, floor, cap and suggestion. **No judge name, no username,
   no email** — and not in the page title or a link's `title` either.
 
-- [ ] **Step 4: Certify form** — per sitting: category (defaulting to the suggestion) and
+- [x] **Step 4: Certify form** — per sitting: category (defaulting to the suggestion) and
   reason. On save, the judge's name appears.
 
 | test | asserts |
@@ -854,6 +854,29 @@ before Step 3, test first.
 | `test_certification_views_require_staff` | a **signed-in non-staff** user is refused — anonymous would pass against `login_required` too (the questions plan's Task 9 lesson) |
 
 Subject: `feat(exams): enrol and certify through the admin, reviewing by number`
+
+**Landed 2026-11-14 to 2026-11-21**, as a series rather than the one commit above:
+enrolment `3ed332f`, the `ALREADY_ENROLLED` fix `1468467`, the `assess` extraction
+`5b479bb`, the review list `6f65861` and its display-values refactor `8343404`, the
+certify form `16877d8`, and the stale-suggestion guard `8a48ef0`. Catalogue commits
+follow each. The `--changed` gate on `8a48ef0` killed 64 of 64.
+
+- **The stale suggestion is closed by comparison, not by catching the error.** The form
+  carries the suggestion it showed as a required hidden field; a mismatch re-renders a
+  *fresh* form, because a bound one echoes the stale claim and loops. Catching
+  `IntegrityError` was rejected: it would relabel every constraint failure as "the
+  suggestion changed", and would miss a stale departure that *had* a reason.
+- **Still open, recorded rather than chased:** the view's `assess` runs outside the lock
+  `certify` takes, so an import landing between the comparison and `certify` still
+  reaches `ck_certification_departure_has_reason` as a 500. Closing it means passing the
+  expected suggestion into `certify` and comparing under the lock. A narrow window on a
+  page used a few times a year.
+- **Anonymity is now structural on the review list:** the view passes display values
+  only, so the template cannot reach the judge whatever it asks for.
+- **Two lessons worth carrying:** a test that posts a hidden field by hand supplies the
+  value the page was meant to send, so every hand-posted field needs a GET assertion that
+  the page carries it; and a second `def` of the same test name silently replaces the
+  first, which only ruff's `F811` reports.
 
 ---
 
