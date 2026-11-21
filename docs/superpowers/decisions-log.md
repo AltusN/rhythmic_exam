@@ -595,3 +595,27 @@ dropped: it asserted that a Postgres array keeps its order, which no mutant of t
 can break. And `enrol` needed two tests the plan omitted — the open-sitting check and
 the submitted-sitting retake — because the pure rule's tests exercise the boolean, never
 the query that computes it.
+
+## Judge-records plan, Task 11
+
+Moved from `CLAUDE.md` when the plan closed, 2026-11-21.
+
+**Task 11 landed, confirm `1efc706`, parser fixes `9e7ef45`, catalogue and sweep changes
+`36b3787`.** The plan's Task 11 section has the detail. Worth carrying into Task 12:
+
+- **Confirm-style routes need a demoted official to test `admin_view`.** A non-staff client
+  cannot upload, so nothing is waiting and the "nothing to confirm" branch writes nothing
+  whether or not the guard exists. Upload as staff, set `is_staff = False`, then POST.
+- **A patched date must not be today.** Patching `localdate` to 2026-11-08 on 2026-11-08 let
+  `date.today()` survive: the clock and the patch agreed. Claude had said that mutant was
+  dead without running it.
+- **`pytest.raises` around the input a function must survive enshrines the crash.** A short
+  row was written as `raises(TypeError)`, which is green on the bug and red on the fix. It
+  is right only where raising is the contract, or where the failure is setup, as in the
+  failed-import test.
+- **Read where a red fired.** Three reds this task looked right and were not: a test that
+  never POSTed to confirm, a crash in the setup above the action, and a green caused by a
+  form given `request.FILES` as its `data`. A failure above the action says nothing about it.
+- **Mutants only test code that exists.** Short rows and blank ids were found by feeding the
+  parser bad input by hand, after its 29 original review mutants had left only one harmless
+  survivor.

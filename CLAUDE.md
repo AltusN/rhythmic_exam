@@ -61,7 +61,10 @@ a different disguise:
 
 - **the test supplies the value it checks** — Task 2's `.order_by()`, Task 3's
   `isinstance` on what `create()` returned, Task 5's `block1.position ==
-  block2.position`;
+  block2.position`, and judge-records Task 12's hand-built POSTs, which all sent the
+  hidden `shown_suggestion` themselves, so a GET page that omitted it — and broke
+  every real browser — passed. A hand-posted field needs a GET assertion that the page
+  carries it;
 - **the assertion is true of the framework regardless** — Task 6's
   `get_field("history")`, which raises on every model; Task 7's `"Questions"` and
   `"DA"`, both page chrome present with zero rows;
@@ -102,15 +105,18 @@ a different disguise:
   explicitly said this one was safe — "the FK isn't cached on a plain `objects.get()`"
   — which is true of the first access only. Read `item.sitting_id`, which is a column
   already on the row and has no cached object behind it to go stale.
-- **the test is never collected at all** — Task 7's F1 test, written as
-  `def the_snapshot_survives_editing_the_question(...)` with the `test_` prefix
-  dropped. This is the limiting case of the whole list: not a weak assertion but no
-  assertion, because pytest's default `python_functions = test*` skips the function
-  and the file still appears in the run contributing zero. Neither pytest nor ruff
-  says anything. It hid behind an `ImportError` until the module existed, and would
-  then have gone quiet inside a green suite. The defence is the one already in place —
-  **a test that cannot run cannot go red**, so watching each new test fail catches it
-  and reading the file does not.
+- **the test is never collected at all** — Task 7's F1 test, written as `def
+  the_snapshot_survives_editing_the_question(...)` with the `test_` prefix dropped.
+  This is the limiting case of the whole list: not a weak assertion but no assertion,
+  because pytest's default `python_functions = test*` skips the function and the file
+  still appears in the run contributing zero. Neither pytest nor ruff says anything.
+  It hid behind an `ImportError` until the module existed, and would then have gone
+  quiet inside a green suite. Judge-records Task 12 reached the same place by another
+  route: a second `def` with the same test name replaces the first in the module, so
+  pytest collects one. Only ruff's `F811` reports it, which is why `F` stays in the
+  mid-task lint. The defence is the one already in place — **a test that cannot run
+  cannot go red**, so watching each new test fail catches it and reading the file does
+  not.
 
 Reading an assertion and judging it is what failed: nine of the first ten were caught
 late, the prefix one survived **two** review rounds after the trap had been named
@@ -563,10 +569,11 @@ says nothing whatever about commit messages; don't mistake one for the other.
 
 ## Current state
 
-**Four plans finished: the scoring package (seven tasks), the Django skeleton
-(five), the questions app (nine) and exams-and-sittings (ten, closed 2026-09-25 at
-`b8d7b6b`).** As of 2026-09-25 the suite passed 216 tests (339 after Task 10 of the judge-records plan) and both
-`ruff check .` and `ruff format --check .` are clean. Run all three from `rhythmic/`.
+**Five plans finished: the scoring package (seven tasks), the Django skeleton
+(five), the questions app (nine), exams-and-sittings (ten, closed 2026-09-25 at
+`b8d7b6b`) and judge-records (thirteen, closed 2026-11-21 at `9da159b`).** At close the
+suite passed 400 tests, the full sweep killed 285 of 285, and both `ruff check .` and
+`ruff format --check .` are clean. Run all three from `rhythmic/`.
 
 **Postgres must be running for the full suite to pass.** `docker compose up -d` from
 the repository root. `test_django_smoke.py::test_database_is_reachable` needs it, and
@@ -576,33 +583,25 @@ do not.
 **Don't chase a plan's own test-count estimates** — the questions-app plan predicted
 54 by Task 6 and was written before the tests were.
 
-**Next action: Task 12 of the judge-records plan**, the enrolment and certification admin.
-The killer cache is full and `last_clean` recorded, so `--changed` is the gate. `parse_roster`
-had both defects Task 11's review found in `parse_categories`, measured rather than inferred
-and fixed in `708d661`; a blank email is refused there too. **After the
-judge-records plan closes at Task 13:** the developer guide and sample data
-(`docs/superpowers/specs/2026-11-04-developer-guide-and-samples-design.md`), then Plan 2
-(sign-in), then the React island last.
+**Next action, agreed 2026-11-21, in this order:**
 
-**Task 11 landed, confirm `1efc706`, parser fixes `9e7ef45`, catalogue and sweep changes
-`36b3787`.** The plan's Task 11 section has the detail. Worth carrying into Task 12:
+1. **Claude regenerates `docs/schema.html`.** Last built 2026-09-06 at sixteen tables, before
+   seven migrations: it lacks `ComponentResult`, `JudgeProfile`, `RosterEntry`, `Cycle`,
+   `CategoryRequirement`, `Certification` and `Sitting`'s `candidate_number` and override
+   pair, and its rule "`exams_sitting` is the only table with no uniqueness at all" is now
+   **false** (`uq-candidate-number-per-exam`). Check every column against
+   `information_schema` again, as last time.
+2. **Claude corrects the readme.** Layout puts certification under `accounts/`; it lives in
+   `exams/`. Checks says the sweep runs in full at every task end; since 2026-11-08 that is
+   `--changed`, with the full run at plan close.
+3. **Claude writes the plan for the developer guide and sample data** from
+   `docs/superpowers/specs/2026-11-04-developer-guide-and-samples-design.md`; Altus builds
+   the command and the walkthrough test, then Claude writes the guide from that test.
+4. Then Plan 2 (sign-in), then the React island last.
 
-- **Confirm-style routes need a demoted official to test `admin_view`.** A non-staff client
-  cannot upload, so nothing is waiting and the "nothing to confirm" branch writes nothing
-  whether or not the guard exists. Upload as staff, set `is_staff = False`, then POST.
-- **A patched date must not be today.** Patching `localdate` to 2026-11-08 on 2026-11-08 let
-  `date.today()` survive: the clock and the patch agreed. Claude had said that mutant was
-  dead without running it.
-- **`pytest.raises` around the input a function must survive enshrines the crash.** A short
-  row was written as `raises(TypeError)`, which is green on the bug and red on the fix. It
-  is right only where raising is the contract, or where the failure is setup, as in the
-  failed-import test.
-- **Read where a red fired.** Three reds this task looked right and were not: a test that
-  never POSTed to confirm, a crash in the setup above the action, and a green caused by a
-  form given `request.FILES` as its `data`. A failure above the action says nothing about it.
-- **Mutants only test code that exists.** Short rows and blank ids were found by feeding the
-  parser bad input by hand, after its 29 original review mutants had left only one harmless
-  survivor.
+**Judge-records Task 12 landed as seven commits, `3ed332f`…`8a48ef0`;** the plan's Task 12
+section has the detail and the race it leaves open. Task 11's carry-forward notes are in
+`docs/superpowers/decisions-log.md`.
 
 **Ad-hoc review mutants run in a scratch copy, never the repo.** Twice in Task 10 the
 /tmp scratch tree had been cleared, a failed `cd` left the script in the repo, and

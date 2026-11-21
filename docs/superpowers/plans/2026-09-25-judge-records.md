@@ -882,7 +882,7 @@ follow each. The `--changed` gate on `8a48ef0` killed 64 of 64.
 
 ## Task 13: Sweep and plan close
 
-- [ ] Full sweep, suite, lint:
+- [x] Full sweep, suite, lint:
 
 ```bash
 ../.venv/bin/python tools/mutation_sweep.py
@@ -893,6 +893,12 @@ Expect zero survivors, bar `select_for_update` in `enrol` recorded as unreachabl
 Claude updates `CLAUDE.md`: state block, next action (Plan 2, sign-in), and the spec
 corrections now having tests — `floor-on-pass` is the executable form of the `min()`
 correction.
+
+**Closed 2026-11-21 at `9da159b`.** Full sweep: **285 killed, 0 survived, 0 unapplied**.
+Suite 400 passed; `ruff check` and `ruff format --check` clean. Nothing needed excluding:
+`select_for_update` in `enrol` was never catalogued, by design, so it cannot appear. The
+`min()` correction is pinned by the `floor-on-pass` row of `test_awards.py`'s bounds table,
+which kills `bounds-floor-replaces-result` and `bounds-floor-as-cap`.
 
 ---
 
