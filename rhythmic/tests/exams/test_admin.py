@@ -20,6 +20,7 @@ from exams.models import (
     Source,
     Status,
 )
+from exams.models.definition import Cycle
 from exams.models.sitting import ComponentResult
 from questions.models import Apparatus, Aspect, Option, PracticalItem, Question, Routine
 
@@ -505,7 +506,9 @@ def test_the_name_appears_once_certified(admin_client, submitted_practical):
     assert candidate_number in response.content.decode()
 
     response = admin_client.post(
-        url, {"category": Category.THREE.value, "reason": ""}, follow=True
+        url,
+        {"category": Category.THREE.value, "reason": "", "shown_suggestion": 3},
+        follow=True,
     )
     assert response.status_code == 200
 
@@ -523,7 +526,13 @@ def test_certifying_records_a_departure_with_its_reason(
     sitting = submitted_practical
     url = reverse("admin:exams_sitting_certify", args=[sitting.pk])
     response = admin_client.post(
-        url, {"category": Category.FOUR.value, "reason": "Panel decision"}, follow=True
+        url,
+        {
+            "category": Category.FOUR.value,
+            "reason": "Panel decision",
+            "shown_suggestion": 3,
+        },
+        follow=True,
     )
     assert response.status_code == 200
 
@@ -542,6 +551,7 @@ def test_the_certify_form_opens_on_the_suggestion(admin_client, submitted_practi
     assert '<option value="3" selected>' in body
     cat_3 = re.search(r'<p id="suggestion">(.*?)</p>', body, re.S).group(1).strip()
     assert cat_3 == "Category 3"
+    assert 'name="shown_suggestion" value="3"' in body
 
 
 @pytest.mark.django_db
@@ -587,3 +597,36 @@ def test_only_a_submitted_practical_can_be_certified(
     url = reverse("admin:exams_sitting_certify", args=[submitted_theory.pk])
     response = admin_client.get(url)
     assert response.status_code == 404
+
+
+@pytest.mark.django_db
+def test_a_stale_suggestion_is_not_certified(
+    admin_client, submitted_practical, official
+):
+    sitting = submitted_practical
+
+    previous = Cycle.objects.create(
+        name="Previous Cycle", first_year=2021, last_year=2024
+    )
+    profile = submitted_practical.judge.judge_profile
+
+    Certification.objects.create(
+        judge=profile,
+        cycle=previous,
+        source=Source.IMPORTED,
+        category=1,
+        certified_by=official,
+        reason="barnicals",
+    )
+
+    url = reverse("admin:exams_sitting_certify", args=[sitting.pk])
+    data = {"category": 3, "reason": "", "shown_suggestion": 3}
+    response = admin_client.post(url, data)
+    assert response.status_code == 200
+
+    assert Certification.objects.filter(sitting=sitting).exists() is False
+
+    body = response.content.decode()
+    assert 'name="shown_suggestion" value="1"' in body
+    cat_1 = re.search(r'<p id="suggestion">(.*?)</p>', body, re.S).group(1).strip()
+    assert cat_1 == "Category 1"

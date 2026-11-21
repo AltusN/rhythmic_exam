@@ -216,20 +216,38 @@ class SittingAdmin(SimpleHistoryAdmin):
         if request.method == "POST":
             form = CertificationForm(request.POST)
             if form.is_valid():
-                certify(
-                    sitting,
-                    official=request.user,
-                    category=Category(form.cleaned_data["category"]),
-                    reason=form.cleaned_data["reason"],
-                )
-                messages.success(
-                    request,
-                    f"{sitting.judge.get_full_name()}'s certification successful.",
-                )
-                return redirect("admin:exams_sitting_review")
+                if (
+                    form.cleaned_data["shown_suggestion"]
+                    != assessment.bounds.suggested.value
+                ):
+                    messages.error(
+                        request,
+                        f"The suggestion has changed to '{assessment.bounds.suggested.label}' since you opened the form. Please review the new suggestion before certifying.",
+                    )
+                    form = CertificationForm(
+                        initial={
+                            "category": assessment.bounds.suggested.value,
+                            "shown_suggestion": assessment.bounds.suggested.value,
+                        }
+                    )
+                else:
+                    certify(
+                        sitting,
+                        official=request.user,
+                        category=Category(form.cleaned_data["category"]),
+                        reason=form.cleaned_data["reason"],
+                    )
+                    messages.success(
+                        request,
+                        f"{sitting.judge.get_full_name()}'s certification successful.",
+                    )
+                    return redirect("admin:exams_sitting_review")
         else:
             form = CertificationForm(
-                initial={"category": assessment.bounds.suggested.value}
+                initial={
+                    "category": assessment.bounds.suggested.value,
+                    "shown_suggestion": assessment.bounds.suggested.value,
+                }
             )
         return render(
             request,
@@ -342,3 +360,8 @@ class CertificationForm(forms.Form):
         choices=[(c.value, c.label) for c in Category], coerce=int
     )
     reason = forms.CharField(widget=forms.Textarea, required=False)
+    shown_suggestion = forms.TypedChoiceField(
+        widget=forms.HiddenInput,
+        choices=[(c.value, c.label) for c in Category],
+        coerce=int,
+    )
