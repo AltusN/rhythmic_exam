@@ -2,13 +2,14 @@ import csv
 
 from django import forms
 from django.contrib import admin, messages
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import path
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 from simple_history.admin import SimpleHistoryAdmin
 
 from accounts.models import User
+from exams.awards import Category
 from exams.category_import import (
     CategoryChanged,
     confirm_categories,
@@ -18,7 +19,7 @@ from exams.category_import import (
     parse_categories,
     to_session,
 )
-from exams.certification import assess
+from exams.certification import assess, certify
 from exams.enrolment import EnrolmentRefused, enrol
 from exams.models import (
     CategoryRequirement,
@@ -138,6 +139,11 @@ class SittingAdmin(SimpleHistoryAdmin):
                 self.admin_site.admin_view(self.review_view),
                 name="exams_sitting_review",
             ),
+            path(
+                "review/<int:pk>/certify/",
+                self.admin_site.admin_view(self.certify_view),
+                name="exams_sitting_certify",
+            ),
         ] + super().get_urls()
 
     def enrol_view(self, request):
@@ -196,6 +202,43 @@ class SittingAdmin(SimpleHistoryAdmin):
             {
                 **self.admin_site.each_context(request),
                 "rows": rows,
+            },
+        )
+
+    def certify_view(self, request, pk):
+        sitting = get_object_or_404(
+            Sitting,
+            pk=pk,
+            status=Status.SUBMITTED,
+            exam__kind=ExamKind.PRACTICAL,
+        )
+        assessment = assess(sitting)
+        if request.method == "POST":
+            form = CertificationForm(request.POST)
+            if form.is_valid():
+                certify(
+                    sitting,
+                    official=request.user,
+                    category=Category(form.cleaned_data["category"]),
+                    reason=form.cleaned_data["reason"],
+                )
+                messages.success(
+                    request,
+                    f"{sitting.judge.get_full_name()}'s certification successful.",
+                )
+                return redirect("admin:exams_sitting_review")
+        else:
+            form = CertificationForm(
+                initial={"category": assessment.bounds.suggested.value}
+            )
+        return render(
+            request,
+            "admin/exams/sitting/certify.html",
+            {
+                **self.admin_site.each_context(request),
+                "form": form,
+                "candidate_number": sitting.candidate_number,
+                "suggested": assessment.bounds.suggested,
             },
         )
 
@@ -292,3 +335,10 @@ class EnrolmentForm(forms.Form):
     )
     exam = forms.ModelChoiceField(queryset=Exam.objects.all())
     override_reason = forms.CharField(widget=forms.Textarea, required=False)
+
+
+class CertificationForm(forms.Form):
+    category = forms.TypedChoiceField(
+        choices=[(c.value, c.label) for c in Category], coerce=int
+    )
+    reason = forms.CharField(widget=forms.Textarea, required=False)

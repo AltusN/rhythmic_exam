@@ -1,0 +1,12 @@
+{% extends "admin/base_site.html" %}
+
+{% block content %}
+<h1>Certify Sitting</h1>
+<p>Candidate Number: {{ candidate_number }}</p>
+<p id="suggestion"> {{ suggested.label  }}</p>
+<form method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button type="submit">Certify</button>
+</form>
+{% endblock %}

@@ -487,3 +487,103 @@ def test_the_review_list_shows_only_submitted_practicals(
     assert included in body
     assert pending_number not in body
     assert theory_number not in body
+
+
+@pytest.mark.django_db
+def test_the_name_appears_once_certified(admin_client, submitted_practical):
+    sitting = submitted_practical
+    sitting.judge.first_name = "Zoomba"
+    sitting.judge.last_name = "Boombadil"
+    sitting.judge.username = "peanuts"
+    sitting.judge.save()
+
+    url = reverse("admin:exams_sitting_certify", args=[sitting.pk])
+    candidate_number = Sitting.objects.get(pk=sitting.pk).candidate_number
+    response = admin_client.get(url)
+    assert response.status_code == 200
+    assert "Boombadil" not in response.content.decode()
+    assert candidate_number in response.content.decode()
+
+    response = admin_client.post(
+        url, {"category": Category.THREE.value, "reason": ""}, follow=True
+    )
+    assert response.status_code == 200
+
+    body = response.content.decode()
+    assert "Boombadil" in body
+
+    cert = Certification.objects.get(sitting=sitting)
+    assert cert.category == Category.THREE
+
+
+@pytest.mark.django_db
+def test_certifying_records_a_departure_with_its_reason(
+    admin_client, submitted_practical
+):
+    sitting = submitted_practical
+    url = reverse("admin:exams_sitting_certify", args=[sitting.pk])
+    response = admin_client.post(
+        url, {"category": Category.FOUR.value, "reason": "Panel decision"}, follow=True
+    )
+    assert response.status_code == 200
+
+    cert = Certification.objects.get(sitting=sitting)
+    assert cert.category == Category.FOUR
+    assert cert.reason == "Panel decision"
+
+
+@pytest.mark.django_db
+def test_the_certify_form_opens_on_the_suggestion(admin_client, submitted_practical):
+    sitting = submitted_practical
+    url = reverse("admin:exams_sitting_certify", args=[sitting.pk])
+    response = admin_client.get(url)
+    assert response.status_code == 200
+    body = response.content.decode()
+    assert '<option value="3" selected>' in body
+    cat_3 = re.search(r'<p id="suggestion">(.*?)</p>', body, re.S).group(1).strip()
+    assert cat_3 == "Category 3"
+
+
+@pytest.mark.django_db
+def test_certify_requires_staff(client, submitted_practical):
+    sitting = submitted_practical
+    url = reverse("admin:exams_sitting_certify", args=[sitting.pk])
+    client.force_login(sitting.judge)
+    response = client.get(url)
+    assert response.status_code == 302
+
+
+@pytest.mark.django_db
+def test_only_a_submitted_practical_can_be_certified(
+    admin_client, django_user_model, submitted_practical
+):
+    sitting = submitted_practical
+
+    other_user = django_user_model.objects.create_user(
+        username="other-candidate", password="x"
+    )
+
+    pending = Sitting.objects.create(
+        judge=other_user,
+        exam=sitting.exam,
+        status=Status.PENDING,
+    )
+
+    theory_exam = Exam.objects.create(
+        level=sitting.exam.level,
+        year=sitting.exam.year,
+        kind=ExamKind.THEORY,
+    )
+    submitted_theory = Sitting.objects.create(
+        judge=other_user,
+        exam=theory_exam,
+        status=Status.SUBMITTED,
+    )
+
+    url = reverse("admin:exams_sitting_certify", args=[pending.pk])
+    response = admin_client.get(url)
+    assert response.status_code == 404
+
+    url = reverse("admin:exams_sitting_certify", args=[submitted_theory.pk])
+    response = admin_client.get(url)
+    assert response.status_code == 404
