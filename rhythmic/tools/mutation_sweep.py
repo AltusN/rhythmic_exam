@@ -2203,6 +2203,84 @@ MUTANTS = [
         "if self is Category.FAIL:",
         "if self >= Category.FOUR:",
     ),
+    # --- The certify form (judge records, Task 12 Step 4). Killers in test_admin.py.
+    # The first test written followed one path, accepting the suggestion with no
+    # reason, and all but the status filter survived it; each later test is named
+    # for the path it added.
+    (
+        # A signed-in non-staff user -- the judge -- could certify their own sitting.
+        "sitting-admin-certify-not-staff-only",
+        "exams/admin.py",
+        "self.admin_site.admin_view(self.certify_view)",
+        "self.certify_view",
+    ),
+    (
+        # A pending sitting reaches assess: ResultsIncomplete, a 500 on the GET.
+        "sitting-admin-certify-any-status",
+        "exams/admin.py",
+        "            status=Status.SUBMITTED,\n"
+        "            exam__kind=ExamKind.PRACTICAL,\n"
+        "        )\n"
+        "        assessment = assess(sitting)",
+        "            exam__kind=ExamKind.PRACTICAL,\n"
+        "        )\n"
+        "        assessment = assess(sitting)",
+    ),
+    (
+        "sitting-admin-certify-any-kind",
+        "exams/admin.py",
+        "            exam__kind=ExamKind.PRACTICAL,\n"
+        "        )\n"
+        "        assessment = assess(sitting)",
+        "        )\n        assessment = assess(sitting)",
+    ),
+    (
+        # Only a departure separates the chosen category from the suggestion.
+        "sitting-admin-certify-ignores-chosen-category",
+        "exams/admin.py",
+        'category=Category(form.cleaned_data["category"]),',
+        "category=assessment.bounds.suggested,",
+    ),
+    (
+        # A departure with no reason trips ck_certification_departure_has_reason.
+        "sitting-admin-certify-drops-reason",
+        "exams/admin.py",
+        'reason=form.cleaned_data["reason"],\n                )',
+        'reason="",\n                )',
+    ),
+    (
+        # The name is the confirmation; without it the absent-then-present pair fails.
+        "sitting-admin-certify-message-anonymous",
+        "exams/admin.py",
+        'f"{sitting.judge.get_full_name()}\'s certification successful."',
+        '"Certification successful."',
+    ),
+    (
+        "sitting-admin-certify-no-preselection",
+        "exams/admin.py",
+        'initial={"category": assessment.bounds.suggested.value}',
+        "initial={}",
+    ),
+    (
+        "sitting-admin-certify-shows-floor-as-suggestion",
+        "exams/admin.py",
+        '"suggested": assessment.bounds.suggested,\n            },',
+        '"suggested": assessment.bounds.floor,\n            },',
+    ),
+    (
+        # The positive control behind the GET's "name absent" assertion.
+        "sitting-admin-certify-hides-candidate-number",
+        "exams/templates/admin/exams/sitting/certify.html",
+        "<p>Candidate Number: {{ candidate_number }}</p>",
+        "",
+    ),
+    (
+        # Renders "3", and "5" for a fail.
+        "sitting-admin-certify-suggestion-unlabelled",
+        "exams/templates/admin/exams/sitting/certify.html",
+        "{{ suggested.label  }}",
+        "{{ suggested }}",
+    ),
 ]
 
 HISTORY_TAILS = {
