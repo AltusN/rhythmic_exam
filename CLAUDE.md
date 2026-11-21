@@ -583,21 +583,12 @@ do not.
 **Don't chase a plan's own test-count estimates** — the questions-app plan predicted
 54 by Task 6 and was written before the tests were.
 
-**Next action, agreed 2026-11-21, in this order:**
-
-1. **Claude regenerates `docs/schema.html`.** Last built 2026-09-06 at sixteen tables, before
-   seven migrations: it lacks `ComponentResult`, `JudgeProfile`, `RosterEntry`, `Cycle`,
-   `CategoryRequirement`, `Certification` and `Sitting`'s `candidate_number` and override
-   pair, and its rule "`exams_sitting` is the only table with no uniqueness at all" is now
-   **false** (`uq-candidate-number-per-exam`). Check every column against
-   `information_schema` again, as last time.
-2. **Claude corrects the readme.** Layout puts certification under `accounts/`; it lives in
-   `exams/`. Checks says the sweep runs in full at every task end; since 2026-11-08 that is
-   `--changed`, with the full run at plan close.
-3. **Claude writes the plan for the developer guide and sample data** from
-   `docs/superpowers/specs/2026-11-04-developer-guide-and-samples-design.md`; Altus builds
-   the command and the walkthrough test, then Claude writes the guide from that test.
-4. Then Plan 2 (sign-in), then the React island last.
+**Next action: Claude writes the plan for the developer guide and sample data** from
+`docs/superpowers/specs/2026-11-04-developer-guide-and-samples-design.md`; Altus builds
+the command and the walkthrough test, then Claude writes the guide from that test. Then
+Plan 2 (sign-in), then the React island last. The schema page (`74945b5`, 22 tables,
+generated from the catalogue) and the readme (`84d6fb8`) were brought up to date on
+2026-11-21, after the judge-records close.
 
 **Judge-records Task 12 landed as seven commits, `3ed332f`…`8a48ef0`;** the plan's Task 12
 section has the detail and the race it leaves open. Task 11's carry-forward notes are in
