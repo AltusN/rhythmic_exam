@@ -2245,8 +2245,8 @@ MUTANTS = [
         # A departure with no reason trips ck_certification_departure_has_reason.
         "sitting-admin-certify-drops-reason",
         "exams/admin.py",
-        'reason=form.cleaned_data["reason"],\n                )',
-        'reason="",\n                )',
+        'reason=form.cleaned_data["reason"],\n                    )',
+        'reason="",\n                    )',
     ),
     (
         # The name is the confirmation; without it the absent-then-present pair fails.
@@ -2258,8 +2258,9 @@ MUTANTS = [
     (
         "sitting-admin-certify-no-preselection",
         "exams/admin.py",
-        'initial={"category": assessment.bounds.suggested.value}',
-        "initial={}",
+        '                    "category": assessment.bounds.suggested.value,\n'
+        '                    "shown_suggestion"',
+        '                    "shown_suggestion"',
     ),
     (
         "sitting-admin-certify-shows-floor-as-suggestion",
@@ -2280,6 +2281,39 @@ MUTANTS = [
         "exams/templates/admin/exams/sitting/certify.html",
         "{{ suggested.label  }}",
         "{{ suggested }}",
+    ),
+    # --- The stale-suggestion guard (8a48ef0). Killers in test_admin.py.
+    (
+        "sitting-admin-certify-stale-check-never-fires",
+        "exams/admin.py",
+        '                    form.cleaned_data["shown_suggestion"]\n'
+        "                    != assessment.bounds.suggested.value",
+        "                    False",
+    ),
+    (
+        # The bound form echoes the stale shown_suggestion, so every resubmit is
+        # stale again and the official can never certify.
+        "sitting-admin-certify-stale-rerender-keeps-bound-form",
+        "exams/admin.py",
+        "                    form = CertificationForm(\n"
+        "                        initial={\n"
+        '                            "category": assessment.bounds.suggested.value,\n'
+        '                            "shown_suggestion": assessment.bounds.suggested.value,\n'
+        "                        }\n"
+        "                    )\n",
+        "",
+    ),
+    (
+        # The page sends value="" and a real browser's POST fails the required
+        # field. Every other test posts the value by hand, so only the GET
+        # assertion in test_the_certify_form_opens_on_the_suggestion objects.
+        "sitting-admin-certify-get-omits-shown-suggestion",
+        "exams/admin.py",
+        '                    "shown_suggestion": assessment.bounds.suggested.value,\n'
+        "                }\n"
+        "            )\n"
+        "        return render(",
+        "                }\n            )\n        return render(",
     ),
 ]
 
