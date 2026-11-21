@@ -326,20 +326,20 @@
   <header class="masthead">
     <p class="eyebrow">questions &middot; exams &middot; accounts</p>
     <h1>Rhythmic Exam Schema</h1>
-    <p class="lede">Sixteen tables, sixteen foreign keys, and a set of rules the database enforces on its own — read straight out of the running Postgres instance.</p>
+    <p class="lede">Twenty-two tables, twenty-three foreign keys, and a set of rules the database enforces on its own — read straight out of the running Postgres instance.</p>
     <div class="provenance">
       <span><b>postgres 17</b> &middot; database <b>rhythmic</b></span>
-      <span>migrations <b>questions 0006</b> &middot; <b>exams 0009</b> &middot; <b>accounts 0001</b></span>
-      <span>generated <b>2026-09-06</b></span>
+      <span>migrations <b>questions 0006</b> &middot; <b>exams 0016</b> &middot; <b>accounts 0002</b></span>
+      <span>generated <b>2026-11-21</b></span>
     </div>
   </header>
 
   <section>
     <div class="section-head">
       <p class="eyebrow">Entity relationships</p>
-      <h2>Two islands, and the rows that bridge them</h2>
+      <h2>Two islands, a bridge, and the records</h2>
     </div>
-    <p class="prose">The content tables still form two disconnected graphs: a practical one and a theory one. Nothing in <code>questions</code> knows an exam exists. What changed is that <code>exams</code> now reaches into both — and it reaches only through membership rows, never by putting a level or a kind on a question.</p>
+    <p class="prose">The content tables still form two disconnected graphs, a practical one and a theory one, and nothing in <code>questions</code> knows an exam exists. <code>exams</code> reaches into both only through membership rows, never by putting a level or a kind on a question. Since September a third cluster has grown beside the sitting: cycles, the judge's profile, the roster and the certification, which is where the examination result becomes an award.</p>
 
     <figure>
       <div class="plate">
@@ -359,15 +359,25 @@ erDiagram
     QUESTION      ||--o{ COMPONENTQUESTION : "PROTECT"
     PRACTICALITEM ||--o{ COMPONENTPRACTICALITEM : "PROTECT"
 
-    USER          ||--o{ SITTING     : "PROTECT judge"
-    USER          ||--o{ SITTING     : "PROTECT certified_by"
-    EXAM          ||--o{ SITTING     : "PROTECT"
-    SITTING       ||--o{ SITTINGITEM : "CASCADE"
+    USER          ||--o{ SITTING         : "PROTECT judge"
+    USER          ||--o{ SITTING         : "PROTECT override_by"
+    EXAM          ||--o{ SITTING         : "PROTECT"
+    SITTING       ||--o{ SITTINGITEM     : "CASCADE"
+    SITTING       ||--o{ COMPONENTRESULT : "CASCADE"
+
+    USER          |o--o| JUDGEPROFILE        : "PROTECT"
+    CYCLE         ||--o{ CATEGORYREQUIREMENT : "CASCADE"
+    CYCLE         ||--o{ CERTIFICATION       : "PROTECT"
+    JUDGEPROFILE  ||--o{ CERTIFICATION       : "PROTECT"
+    SITTING       |o--o| CERTIFICATION       : "PROTECT"
+    USER          ||--o{ CERTIFICATION       : "PROTECT certified_by"
+
+    %% ROSTERENTRY has no foreign key: it is matched to JUDGEPROFILE by sagf_id value
 </pre>
       </div>
       <figcaption>
-        <span class="mono">16 foreign keys</span>
-        <span>Labels give the <code>on_delete</code> rule, which lives in Django and not in Postgres — every one of these constraints is plain <code>NO ACTION</code> in the database. Columns are listed further down rather than in the diagram; at sixteen tables the attribute blocks stop being readable.</span>
+        <span class="mono">23 foreign keys</span>
+        <span>Labels give the <code>on_delete</code> rule, which lives in Django and not in Postgres — every one of these constraints is plain <code>NO ACTION</code> in the database. Columns are listed further down rather than in the diagram; at twenty-two tables the attribute blocks stop being readable.</span>
       </figcaption>
     </figure>
 
@@ -385,8 +395,12 @@ erDiagram
         <p><b>ExamComponent → ComponentQuestion / ComponentPracticalItem.</b> One mechanism for both halves of the exam. Membership is an explicit row, so a question can belong to level 1 and level 2 without being copied — and the copy is what an answer-key correction would otherwise have to chase.</p>
       </div>
       <div class="island">
-        <p class="eyebrow">The leaf &middot; sitting</p>
-        <p><b>SittingItem → Sitting, and nothing else.</b> A frozen item holds one foreign key. Its component identity is three copied strings and its content is JSON, so no later edit anywhere upstream can reach it. That absence is the point of the table.</p>
+        <p class="eyebrow">The leaves &middot; sitting</p>
+        <p><b>SittingItem and ComponentResult → Sitting, and nothing else.</b> A frozen item and a component result each hold one foreign key. Their component identity is copied strings and their content is JSON or a stored number, so no later edit anywhere upstream can reach a finished result. That absence is the point of both tables.</p>
+      </div>
+      <div class="island">
+        <p class="eyebrow">The records &middot; judges</p>
+        <p><b>Cycle, JudgeProfile, RosterEntry, Certification.</b> The examination produces a category; the certification is the separate act that awards one, recorded against the official who made it. <code>PROTECT</code> on all four of its foreign keys, so a certified sitting, its judge, its cycle and its certifier can none of them be deleted out from under the record.</p>
       </div>
     </div>
   </section>
@@ -394,7 +408,7 @@ erDiagram
   <section>
     <div class="section-head">
       <p class="eyebrow">Read this beside the diagram</p>
-      <h2>Nine rules no ER diagram draws</h2>
+      <h2>Ten rules no ER diagram draws</h2>
     </div>
     <p class="prose">pgAdmin builds its canvas from <code>pg_constraint</code> and renders lines for foreign keys. Everything below is real, enforced, and invisible to that process — which is why a generated ERD reads as a simpler design than the one actually running.</p>
 
@@ -421,37 +435,49 @@ erDiagram
         <span class="tag">timing</span>
         <h3>Position rules, checked at different moments</h3>
         <p>Both block tables defer their <code>(parent, position)</code> uniqueness to <code>COMMIT</code>, so code rewriting positions inside one transaction can swap two of them. Every other position rule in the database is immediate and fires on each row write. The difference is invisible in any diagram and decides whether a reorder succeeds.</p>
-        <pre>questions_questionblock  UNIQUE (question_id, position)  DEFERRABLE INITIALLY DEFERRED
-questions_optionblock    UNIQUE (option_id,   position)  DEFERRABLE INITIALLY DEFERRED
-questions_option         UNIQUE (question_id, position)  <span class="rule">immediate</span>
-exams_examcomponent      UNIQUE (exam_id,     position)  <span class="rule">immediate</span>
-exams_componentquestion  UNIQUE (component_id, position) <span class="rule">immediate</span>
-exams_sittingitem        UNIQUE (sitting_id,  position)  <span class="rule">immediate</span></pre>
+        <pre>questions_questionblock      UNIQUE (question_id,  position)  DEFERRABLE INITIALLY DEFERRED
+questions_optionblock        UNIQUE (option_id,    position)  DEFERRABLE INITIALLY DEFERRED
+questions_option             UNIQUE (question_id,  position)  <span class="rule">immediate</span>
+exams_examcomponent          UNIQUE (exam_id,      position)  <span class="rule">immediate</span>
+exams_componentquestion      UNIQUE (component_id, position)  <span class="rule">immediate</span>
+exams_componentpracticalitem UNIQUE (component_id, position)  <span class="rule">immediate</span>
+exams_sittingitem            UNIQUE (sitting_id,   position)  <span class="rule">immediate</span></pre>
       </article>
 
       <article class="note">
         <span class="tag">by omission</span>
-        <h3>The frozen item references nothing</h3>
-        <p><code>exams_sittingitem</code> carries one foreign key, to its sitting. It does <em>not</em> point at <code>exams_examcomponent</code>, and that is deliberate: grouping items for a component score uses <code>component_name</code>, a copied <code>varchar(50)</code>. A foreign key would leave a finished result hostage to a later rename of the live component. The question itself is copied too, into <code>question_snapshot</code>, so the row survives the question being edited or deleted outright.</p>
+        <h3>The frozen item and its result reference nothing</h3>
+        <p><code>exams_sittingitem</code> carries one foreign key, to its sitting. It does <em>not</em> point at <code>exams_examcomponent</code>, and that is deliberate: a foreign key would leave a finished result hostage to a later edit or rename of the live component. Everything marking needs is copied onto the item when the sitting starts — the component's identity, the question, the answer, the marking table and the grade bands — so marking is a function of the rows it reads. <code>exams_componentresult</code> follows the same pattern: written once at submission, keyed by the copied <code>component_name</code>, holding the percentage and grade it was given rather than a way to recompute them.</p>
         <pre>component_name      varchar(50)   <span class="rule">copied, not referenced</span>
 component_position  smallint      <span class="rule">copied</span>
+component_aspect    varchar(2)    <span class="rule">copied</span>
 marking_scheme      varchar(7)    <span class="rule">copied</span>
-question_snapshot   jsonb         <span class="rule">the whole stem and its options</span>
-marking_key         jsonb         <span class="rule">the answer, kept out of the snapshot</span></pre>
+question_snapshot   jsonb         <span class="rule">the question, or the routine, as it stood</span>
+marking_key         jsonb         <span class="rule">the answer and marking table, kept out of the snapshot</span>
+grade_bands         jsonb         <span class="rule">the bands, frozen with the item</span></pre>
       </article>
 
       <article class="note">
         <span class="tag">check</span>
-        <h3>One constraint spanning two columns</h3>
-        <p>The only rule in the schema that relates two columns of the same row. A <code>NUMERIC</code> component must carry difference steps and a <code>CHOICE</code> component must carry none — the marking table exists for one and is meaningless for the other. Everything else the database enforces looks at a single column, or at a tuple of columns for uniqueness.</p>
-        <pre>CHECK ( (array_length(difference_steps, 1) &gt; 0 AND marking_scheme = 'NUMERIC')
-     OR (array_length(difference_steps, 1) = 0 AND marking_scheme = 'CHOICE') )</pre>
+        <h3>Rules that relate columns, mostly on the certification</h3>
+        <p>In September exactly one rule related two columns of a row. There are eight now, and six of them are on <code>exams_certification</code>, which is where the spec's award rules became constraints. A certification is either from an exam — it has a sitting and records what was computed — or imported from the register, in which case it computes nothing and must say why. Leaving the suggestion needs a reason either way. The remaining two pair a cycle's years and a sitting's override, whose official and reason are recorded together or not at all.</p>
+        <pre>exams_examcomponent  ck_component_steps_match_marking_scheme
+exams_cycle          ck_cycle_ends_after_it_starts            first_year &lt;= last_year
+exams_sitting        ck_sitting_override_has_official_and_reason
+exams_certification  ck_certification_source_matches_sitting   EXAM ⇔ sitting_id IS NOT NULL
+                     ck_certification_exam_records_computed_values
+                     ck_certification_imported_computes_nothing
+                     ck_certification_imported_has_reason
+                     ck_certification_departure_has_reason     <span class="rule">category = suggested, or a reason</span>
+                     ck_certification_categories_in_range      1..5, each column independently</pre>
       </article>
 
       <article class="note">
         <span class="tag">by omission</span>
-        <h3>A sitting is the only table with no uniqueness at all</h3>
-        <p>No primary-key-aside constraint of any kind on <code>exams_sitting</code>. That is the fix for a legacy schema which declared <code>UNIQUE (sagf_id)</code> with no year and no attempt number, so one row per person was its ceiling. A judge accumulates sittings across cycles, and retakes the same exam after failing, because nothing forbids either. An absence cannot be seen in a diff, which is why two mutants in the sweep exist only to add the constraints back and confirm the tests object.</p>
+        <h3>A sitting is unique by number, never by judge</h3>
+        <p><code>exams_sitting</code> has exactly one uniqueness rule, <code>(exam_id, candidate_number)</code>, so an official reviewing by number never sees two candidates share one. <code>judge_id</code> appears in no uniqueness rule at all. That is the fix for a legacy schema which declared <code>UNIQUE (sagf_id)</code> with no year and no attempt number, so one row per person was its ceiling: a judge accumulates sittings across cycles and retakes after failing. The rule that a judge holds at most one <em>open</em> sitting per exam is therefore not in the database. <code>enrol</code> enforces it, with the judge's profile row locked so two enrolments cannot both count none.</p>
+        <pre>exams_sitting  UNIQUE (exam_id, candidate_number)   <span class="rule">the only one</span>
+               (judge_id), (judge_id, exam_id)       <span class="rule">absent on purpose; two sweep mutants add them back</span></pre>
       </article>
 
       <article class="note">
@@ -463,17 +489,25 @@ marking_key         jsonb         <span class="rule">the answer, kept out of the
       <article class="note">
         <span class="tag">not enforced</span>
         <h3>Which vocabularies the database actually knows</h3>
-        <p>Three columns hold a fixed set of strings; two of them are checked and one is not. <code>kind</code> and <code>marking_scheme</code> carry a <code>CHECK</code> naming their values, so a shell or a fixture load cannot write nonsense. <code>aspect</code> carries none in either table that has it — <code>DA</code>, <code>DB</code>, <code>AV</code>, <code>EX</code> are Django <code>TextChoices</code>, enforced by form validation only. The uniqueness of <code>(routine_id, aspect)</code> <em>is</em> a real index; the vocabulary is not.</p>
-        <pre>exams_exam.kind                   <span class="rule">CHECK  PRACTICAL | THEORY</span>
-exams_examcomponent.marking_scheme <span class="rule">CHECK  CHOICE | NUMERIC</span>
-exams_examcomponent.aspect        varchar(2)  <span class="rule">no check</span>
-questions_practicalitem.aspect    varchar(2)  <span class="rule">no check</span></pre>
+        <p>Several columns hold a fixed set of strings, and the database knows only some of them. Three carry a <code>CHECK</code> naming their values. <code>source</code> on a certification carries none of its own, yet only <code>EXAM</code> and <code>IMPORTED</code> can be written, because <code>ck_certification_source_matches_sitting</code> has one arm for each and any other value fails both. <code>aspect</code> carries no check in any of the four tables that hold it, and neither does a sitting's <code>status</code>: those are Django <code>TextChoices</code>, enforced by forms and by the code that writes them.</p>
+        <pre>exams_exam.kind                       <span class="rule">CHECK  PRACTICAL | THEORY</span>
+exams_examcomponent.marking_scheme    <span class="rule">CHECK  CHOICE | NUMERIC</span>
+exams_categoryrequirement.dimension   <span class="rule">CHECK  DIFFICULTY | EXECUTION | ARTISTRY</span>
+exams_certification.source            <span class="rule">implied by source_matches_sitting</span>
+exams_sitting.status                  varchar(11)  <span class="rule">no check</span>
+aspect, component_aspect              varchar(2)   <span class="rule">no check, in four tables</span></pre>
+      </article>
+
+      <article class="note">
+        <span class="tag">by omission</span>
+        <h3>The roster joins by value</h3>
+        <p><code>accounts_rosterentry</code> has no foreign key at all. It is matched to a judge by <code>sagf_id</code> and <code>year</code>, because SAGF's roster exists before the judge has an account or even a profile: the official imports it first, and enrolment looks it up later. A foreign key would make the import wait on the people it is meant to describe. The same reasoning makes <code>accounts_judgeprofile.user_id</code> nullable — a judge can be on the register and hold certifications without ever having signed in.</p>
       </article>
 
       <article class="note">
         <span class="tag">timing</span>
         <h3>Every foreign key is deferred</h3>
-        <p>Django creates its foreign keys <code>DEFERRABLE INITIALLY DEFERRED</code> on Postgres — all sixteen of them, without anyone choosing it. They are therefore checked at <code>COMMIT</code>, and <code>pytest-django</code> wraps each test in a transaction it rolls back, so commit never arrives. A test asserting that the database refused a dangling reference would pass whether or not it did. The <code>PROTECT</code> tests are unaffected: Django raises <code>ProtectedError</code> in Python before Postgres is consulted.</p>
+        <p>Django creates its foreign keys <code>DEFERRABLE INITIALLY DEFERRED</code> on Postgres — all twenty-three of them, without anyone choosing it. They are therefore checked at <code>COMMIT</code>, and <code>pytest-django</code> wraps each test in a transaction it rolls back, so commit never arrives. A test asserting that the database refused a dangling reference would pass whether or not it did. The <code>PROTECT</code> tests are unaffected: Django raises <code>ProtectedError</code> in Python before Postgres is consulted.</p>
       </article>
 
     </div>
@@ -482,26 +516,45 @@ questions_practicalitem.aspect    varchar(2)  <span class="rule">no check</span>
   <section>
     <div class="section-head">
       <p class="eyebrow">Columns as built</p>
-      <h2>The sixteen tables</h2>
+      <h2>The twenty-two tables</h2>
     </div>
-    <p class="prose">Names as Postgres has them. <span class="mono" style="color:var(--accent)">PK</span> primary key, <span class="mono" style="color:var(--accent)">UK</span> unique or part of a unique tuple, <span class="mono" style="color:var(--accent)">FK</span> foreign key, <span class="mono" style="color:var(--accent)">N</span> nullable. Historical tables from <code>simple_history</code> are omitted — all six carry exactly one foreign key, to <code>accounts_user</code>, and none back to the model they shadow.</p>
+    <p class="prose">Names as Postgres has them. <span class="mono" style="color:var(--accent)">PK</span> primary key, <span class="mono" style="color:var(--accent)">UK</span> unique or part of a unique tuple, <span class="mono" style="color:var(--accent)">FK</span> foreign key, <span class="mono" style="color:var(--accent)">N</span> nullable. Omitted: Django's two join tables for user groups and permissions, and the eight historical tables from <code>simple_history</code> — each of which carries exactly one foreign key, to <code>accounts_user</code>, and none back to the model it shadows.</p>
 
     <div class="tables">
-
       <div class="tbl">
         <header><span class="name">accounts_user</span><span class="model">User &middot; AbstractUser, unextended</span></header>
         <div class="cols">
           <div class="col"><span class="n">id<span class="key">PK</span></span><span class="t">bigint</span></div>
-          <div class="col"><span class="n">username<span class="key">UK</span></span><span class="t">varchar(150)</span></div>
           <div class="col"><span class="n">password</span><span class="t">varchar(128)</span></div>
-          <div class="col"><span class="n">email</span><span class="t">varchar(254)</span></div>
+          <div class="col"><span class="n">last_login<span class="key">N</span></span><span class="t">timestamptz</span></div>
+          <div class="col"><span class="n">is_superuser</span><span class="t">boolean</span></div>
+          <div class="col"><span class="n">username<span class="key">UK</span></span><span class="t">varchar(150)</span></div>
           <div class="col"><span class="n">first_name</span><span class="t">varchar(150)</span></div>
           <div class="col"><span class="n">last_name</span><span class="t">varchar(150)</span></div>
-          <div class="col"><span class="n">is_superuser</span><span class="t">boolean</span></div>
+          <div class="col"><span class="n">email</span><span class="t">varchar(254)</span></div>
           <div class="col"><span class="n">is_staff</span><span class="t">boolean</span></div>
           <div class="col"><span class="n">is_active</span><span class="t">boolean</span></div>
           <div class="col"><span class="n">date_joined</span><span class="t">timestamptz</span></div>
-          <div class="col"><span class="n">last_login<span class="key">N</span></span><span class="t">timestamptz</span></div>
+        </div>
+      </div>
+
+      <div class="tbl">
+        <header><span class="name">accounts_judgeprofile</span><span class="model">JudgeProfile &middot; ordering: sagf_id &middot; history tracked</span></header>
+        <div class="cols">
+          <div class="col"><span class="n">id<span class="key">PK</span></span><span class="t">bigint</span></div>
+          <div class="col"><span class="n">sagf_id<span class="key">UK</span></span><span class="t">varchar(20)</span></div>
+          <div class="col"><span class="n">user_id<span class="key">FK UK N</span></span><span class="t">bigint</span></div>
+        </div>
+      </div>
+
+      <div class="tbl">
+        <header><span class="name">accounts_rosterentry</span><span class="model">RosterEntry &middot; ordering: -year, sagf_id &middot; history tracked</span></header>
+        <div class="cols">
+          <div class="col"><span class="n">id<span class="key">PK</span></span><span class="t">bigint</span></div>
+          <div class="col"><span class="n">sagf_id<span class="key">UK</span></span><span class="t">varchar(20)</span></div>
+          <div class="col"><span class="n">email</span><span class="t">varchar(254)</span></div>
+          <div class="col"><span class="n">year<span class="key">UK</span></span><span class="t">smallint</span></div>
+          <div class="col"><span class="n">levels</span><span class="t">smallint[]</span></div>
         </div>
       </div>
 
@@ -643,17 +696,38 @@ questions_practicalitem.aspect    varchar(2)  <span class="rule">no check</span>
       </div>
 
       <div class="tbl">
+        <header><span class="name">exams_cycle</span><span class="model">Cycle &middot; ordering: first_year</span></header>
+        <div class="cols">
+          <div class="col"><span class="n">id<span class="key">PK</span></span><span class="t">bigint</span></div>
+          <div class="col"><span class="n">name<span class="key">UK</span></span><span class="t">varchar(20)</span></div>
+          <div class="col"><span class="n">first_year<span class="key">UK</span></span><span class="t">smallint</span></div>
+          <div class="col"><span class="n">last_year<span class="key">UK</span></span><span class="t">smallint</span></div>
+        </div>
+      </div>
+
+      <div class="tbl">
+        <header><span class="name">exams_categoryrequirement</span><span class="model">CategoryRequirement &middot; ordering: category, dimension</span></header>
+        <div class="cols">
+          <div class="col"><span class="n">id<span class="key">PK</span></span><span class="t">bigint</span></div>
+          <div class="col"><span class="n">category<span class="key">UK</span></span><span class="t">smallint</span></div>
+          <div class="col"><span class="n">dimension<span class="key">UK</span></span><span class="t">varchar(10)</span></div>
+          <div class="col"><span class="n">minimum_grade</span><span class="t">varchar(50)</span></div>
+          <div class="col"><span class="n">cycle_id<span class="key">FK UK</span></span><span class="t">bigint</span></div>
+        </div>
+      </div>
+
+      <div class="tbl">
         <header><span class="name">exams_sitting</span><span class="model">Sitting &middot; ordering: exam, started_at, pk &middot; history tracked</span></header>
         <div class="cols">
           <div class="col"><span class="n">id<span class="key">PK</span></span><span class="t">bigint</span></div>
           <div class="col"><span class="n">status</span><span class="t">varchar(11)</span></div>
           <div class="col"><span class="n">started_at<span class="key">N</span></span><span class="t">timestamptz</span></div>
           <div class="col"><span class="n">submitted_at<span class="key">N</span></span><span class="t">timestamptz</span></div>
-          <div class="col"><span class="n">certified_at<span class="key">N</span></span><span class="t">timestamptz</span></div>
-          <div class="col"><span class="n">outcome</span><span class="t">varchar(255)</span></div>
+          <div class="col"><span class="n">candidate_number<span class="key">UK</span></span><span class="t">varchar(8)</span></div>
+          <div class="col"><span class="n">override_reason</span><span class="t">text</span></div>
+          <div class="col"><span class="n">exam_id<span class="key">FK UK</span></span><span class="t">bigint</span></div>
           <div class="col"><span class="n">judge_id<span class="key">FK</span></span><span class="t">bigint</span></div>
-          <div class="col"><span class="n">exam_id<span class="key">FK</span></span><span class="t">bigint</span></div>
-          <div class="col"><span class="n">certified_by_id<span class="key">FK N</span></span><span class="t">bigint</span></div>
+          <div class="col"><span class="n">override_by_id<span class="key">FK N</span></span><span class="t">bigint</span></div>
         </div>
       </div>
 
@@ -669,7 +743,41 @@ questions_practicalitem.aspect    varchar(2)  <span class="rule">no check</span>
           <div class="col"><span class="n">marking_key</span><span class="t">jsonb</span></div>
           <div class="col"><span class="n">response<span class="key">N</span></span><span class="t">jsonb</span></div>
           <div class="col"><span class="n">percentage<span class="key">N</span></span><span class="t">numeric(5,2)</span></div>
+          <div class="col"><span class="n">grade_bands</span><span class="t">jsonb</span></div>
+          <div class="col"><span class="n">component_aspect</span><span class="t">varchar(2)</span></div>
           <div class="col"><span class="n">sitting_id<span class="key">FK UK</span></span><span class="t">bigint</span></div>
+        </div>
+      </div>
+
+      <div class="tbl">
+        <header><span class="name">exams_componentresult</span><span class="model">ComponentResult &middot; ordering: component_position, pk</span></header>
+        <div class="cols">
+          <div class="col"><span class="n">id<span class="key">PK</span></span><span class="t">bigint</span></div>
+          <div class="col"><span class="n">component_name<span class="key">UK</span></span><span class="t">varchar(50)</span></div>
+          <div class="col"><span class="n">component_position</span><span class="t">smallint</span></div>
+          <div class="col"><span class="n">percentage</span><span class="t">numeric(5,2)</span></div>
+          <div class="col"><span class="n">grade_name</span><span class="t">varchar(50)</span></div>
+          <div class="col"><span class="n">aspect</span><span class="t">varchar(2)</span></div>
+          <div class="col"><span class="n">sitting_id<span class="key">FK UK</span></span><span class="t">bigint</span></div>
+        </div>
+      </div>
+
+      <div class="tbl">
+        <header><span class="name">exams_certification</span><span class="model">Certification &middot; ordering: pk</span></header>
+        <div class="cols">
+          <div class="col"><span class="n">id<span class="key">PK</span></span><span class="t">bigint</span></div>
+          <div class="col"><span class="n">category</span><span class="t">smallint</span></div>
+          <div class="col"><span class="n">examination_category<span class="key">N</span></span><span class="t">smallint</span></div>
+          <div class="col"><span class="n">suggested_category<span class="key">N</span></span><span class="t">smallint</span></div>
+          <div class="col"><span class="n">floor<span class="key">N</span></span><span class="t">smallint</span></div>
+          <div class="col"><span class="n">cap<span class="key">N</span></span><span class="t">smallint</span></div>
+          <div class="col"><span class="n">source</span><span class="t">varchar(8)</span></div>
+          <div class="col"><span class="n">reason</span><span class="t">text</span></div>
+          <div class="col"><span class="n">certified_at</span><span class="t">timestamptz</span></div>
+          <div class="col"><span class="n">certified_by_id<span class="key">FK</span></span><span class="t">bigint</span></div>
+          <div class="col"><span class="n">cycle_id<span class="key">FK</span></span><span class="t">bigint</span></div>
+          <div class="col"><span class="n">judge_id<span class="key">FK</span></span><span class="t">bigint</span></div>
+          <div class="col"><span class="n">sitting_id<span class="key">FK UK N</span></span><span class="t">bigint</span></div>
         </div>
       </div>
 
@@ -677,8 +785,8 @@ questions_practicalitem.aspect    varchar(2)  <span class="rule">no check</span>
   </section>
 
   <footer class="colophon">
-    <p>Built by querying <code>information_schema.columns</code>, <code>pg_constraint</code> and <code>pg_indexes</code> on the running container, not by reading <code>models.py</code> — so it reflects what the migrations actually created. The test database is built the same way, which is why <code>makemigrations --check</code> earns its place in the suite.</p>
-    <p>Seven columns in the whole schema are nullable. Six of them record something that has not happened yet — three timestamps and a certifier on <code>exams_sitting</code>, a response and a mark on <code>exams_sittingitem</code> — and the seventh is Django's own <code>last_login</code>. Absence is a null here; it is never a zero and never an empty string, which is the one thing the schema this replaces got wrong. Nothing on this page is exam content: no question text, no options, no expert scores.</p>
+    <p>Built by querying <code>pg_attribute</code>, <code>pg_constraint</code> and <code>pg_indexes</code> on the running container, not by reading <code>models.py</code> — so it reflects what the migrations actually created. The <code>on_delete</code> labels are the one exception, read from the models because Postgres never sees them. The test database is built the same way, which is why <code>makemigrations --check</code> earns its place in the suite.</p>
+    <p>Twelve columns in the whole schema are nullable, and each null means something did not happen or does not apply: a sitting not yet started or submitted, a response not yet given or marked, an enrolment nobody overrode, a judge with no account, and on an imported certification the sitting and the four computed categories it never had. The twelfth is Django's own <code>last_login</code>. Absence is a null here; it is never a zero and never an empty string, which is the one thing the schema this replaces got wrong. Nothing on this page is exam content: no question text, no options, no expert scores.</p>
   </footer>
 
 </div>
