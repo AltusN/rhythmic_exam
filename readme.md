@@ -21,11 +21,13 @@ act, recorded against the official who makes it.
 rhythmic/              the system — Django project plus a framework-free core
   scoring/             marking and grading; imports no framework, touches no database
   questions/           question content: theory questions, routines, apparatus, media
-  exams/               exam definitions, sittings, the freeze, marking, results
-  accounts/            judges, the roster, certification
+  exams/               exam definitions, sittings, the freeze, marking, results,
+                       cycles, enrolment, certification
+  accounts/            the user, judge profiles, the roster
   config/              Django settings and URLs
   tests/               one subdirectory per package
   tools/               mutation_sweep.py
+docs/schema.html       the database as built: tables, keys, and the rules no ERD shows
 docs/superpowers/
   specs/               design documents
   plans/               implementation plans, one per stage
@@ -75,10 +77,13 @@ Run these from `rhythmic/`, where the ruff rule set lives:
 Most tests need Postgres running. The `scoring/` tests do not.
 
 `tools/mutation_sweep.py` breaks the code one claim at a time and checks that some
-test notices. It takes about twenty-five minutes and is run at the end of each task:
+test notices. It runs on committed code, so commit first and leave the tree alone while
+it works. At the end of each task, run only the mutants the task's changes could
+affect; at the end of a plan, run the whole catalogue:
 
 ```bash
-../.venv/bin/python tools/mutation_sweep.py
+../.venv/bin/python tools/mutation_sweep.py --changed   # end of a task
+../.venv/bin/python tools/mutation_sweep.py             # end of a plan
 ```
 
 Any `SURVIVED` line means a change to the code that no test caught.
