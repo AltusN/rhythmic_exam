@@ -61,6 +61,7 @@ EXAMS_TESTS = [
     "tests/exams/test_category_import.py",
     "tests/exams/test_category_import_admin.py",
     "tests/exams/test_enrolement_form_lists_refusals.py",
+    "tests/exams/test_load_samples.py",
 ]
 ACCOUNTS_TESTS = [
     "tests/accounts/test_models.py",
@@ -2314,6 +2315,96 @@ MUTANTS = [
         "            )\n"
         "        return render(",
         "                }\n            )\n        return render(",
+    ),
+    # load_samples (developer-guide plan, Task 1). The tables, bands, expert scores
+    # and judges' levels are pinned by Task 2's walkthrough, and are catalogued there.
+    (
+        # Only test_the_samples_refuse_without_debug objects: every other test runs with DEBUG on.
+        "samples-debug-guard-off",
+        "exams/management/commands/load_samples.py",
+        "        if not settings.DEBUG:\n",
+        "        if False:\n",
+    ),
+    (
+        # The three [app] cases of the refusal test object.
+        "samples-emptiness-guard-off",
+        "exams/management/commands/load_samples.py",
+        "        if labels:\n",
+        "        if False:\n",
+    ),
+    (
+        # Only the [questions] case objects -- each app has its own case.
+        "samples-emptiness-skips-questions",
+        "exams/management/commands/load_samples.py",
+        '("questions", "exams", "accounts")',
+        '("exams", "accounts")',
+    ),
+    (
+        "samples-emptiness-skips-exams",
+        "exams/management/commands/load_samples.py",
+        '("questions", "exams", "accounts")',
+        '("questions", "accounts")',
+    ),
+    (
+        "samples-emptiness-skips-accounts",
+        "exams/management/commands/load_samples.py",
+        '("questions", "exams", "accounts")',
+        '("questions", "exams")',
+    ),
+    (
+        # test_a_superuser_does_not_count_as_data: the guide runs createsuperuser before the load.
+        "samples-emptiness-counts-the-user",
+        "exams/management/commands/load_samples.py",
+        "                if model is get_user_model():\n                    continue\n\n",
+        "",
+    ),
+    (
+        # `if True:` keeps the block and drops the rollback. Only the failure-partway test objects.
+        "samples-load-not-atomic",
+        "exams/management/commands/load_samples.py",
+        "        with transaction.atomic():\n",
+        "        if True:\n",
+    ),
+    (
+        # Names are created in FIG order, so only the position column can disagree with it.
+        "samples-apparatus-positions-reversed",
+        "exams/management/commands/load_samples.py",
+        "Apparatus.objects.create(name=name, position=position)",
+        "Apparatus.objects.create(name=name, position=6 - position)",
+    ),
+    (
+        "samples-components-da-db-swapped",
+        "exams/management/commands/load_samples.py",
+        "[Aspect.DA, Aspect.DB, Aspect.AV, Aspect.EX]",
+        "[Aspect.DB, Aspect.DA, Aspect.AV, Aspect.EX]",
+    ),
+    (
+        # Membership position, not apparatus position: the loop's apparatus-names assertion.
+        "samples-members-reversed",
+        "exams/management/commands/load_samples.py",
+        "                practical_item=practical_item,\n                position=position,\n",
+        "                practical_item=practical_item,\n                position=6 - position,\n",
+    ),
+    (
+        # Each component holds the previous aspect's items. Nothing in the schema relates an item's aspect to its component's; only the loop's actual_aspects assertion does.
+        "samples-items-on-the-wrong-component",
+        "exams/management/commands/load_samples.py",
+        "                component=component,\n                practical_item=practical_item,\n",
+        "                component=list(components.values())[list(components).index(aspect) - 1],\n                practical_item=practical_item,\n",
+    ),
+    (
+        # Rows 2-4 are uniform, so only Category 1 changes -- and the walkthrough never reads it. The §2.6 set assertion is the only killer.
+        "samples-dimensions-out-of-order",
+        "exams/management/commands/load_samples.py",
+        "        Dimension.DIFFICULTY,\n        Dimension.EXECUTION,\n",
+        "        Dimension.EXECUTION,\n        Dimension.DIFFICULTY,\n",
+    ),
+    (
+        # A name with no file behind it: startswith still passes, is_file does not.
+        "samples-video-name-only",
+        "exams/management/commands/load_samples.py",
+        '                video=ContentFile(\n                    b"placeholder, not a video",\n                    name=f"sample-{name}.mp4",\n                ),\n',
+        '                video=f"routines/sample-{name}.mp4",\n',
     ),
 ]
 
