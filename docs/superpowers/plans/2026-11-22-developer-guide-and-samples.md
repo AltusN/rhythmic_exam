@@ -300,11 +300,20 @@ judge again and show the real `EnrolmentRefused` (`ALREADY_ENROLLED`, which no o
 lifts), then point at open question 1. Show the trap as it stands; do not suggest a
 workaround beyond `submit_sitting` in the shell, which scores unanswered items 0.
 
-- [ ] **Step 1:** Write it. Varying output (`candidate_number`, timestamps) shown as `…`.
-- [ ] **Step 2:** `flush`, `load_samples`, and execute **every snippet** in a fresh
+- [x] **Step 1:** Write it. Varying output (`candidate_number`, timestamps) shown as `…`.
+- [x] **Step 2:** `flush`, `load_samples`, and execute **every snippet** in a fresh
       `manage.py shell`; paste real output. Any number that differs from Task 2's literals
       is a bug in the guide, not the test.
-- [ ] **Step 3:** Commit, `docs: add the developer guide and its walkthrough`.
+- [x] **Step 3:** Commit, `docs: add the developer guide and its walkthrough`.
+
+**Done 2026-11-22.** Every `>>>` line was extracted from the guide itself and replayed in one
+fresh shell after `flush` → `createsuperuser` → `load_samples`; the transcript matched all 89
+printed output lines, normalising only the random candidate number and the traceback's file
+lines. The review page was checked at its point in the sequence: the candidate number listed
+and the username not, before certification; absent after. Two things the run showed that the
+plan had not asked for, both now in the guide: the stale `sitting.status` after
+`start_sitting`, and the review page listing only `SUBMITTED` sittings, so it sits between
+submit and certify.
 
 ---
 

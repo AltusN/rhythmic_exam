@@ -64,6 +64,10 @@ cd rhythmic
 ../.venv/bin/python manage.py migrate
 ```
 
+Next, to see what the system actually does, follow the
+[developer guide](docs/developer-guide.md): it loads an invented practical exam and
+walks you through sitting it, marking it and certifying it by hand in the shell.
+
 ## Checks
 
 Run these from `rhythmic/`, where the ruff rule set lives:
