@@ -283,6 +283,12 @@ and `AV`/`EX` band sets swapped; one expert score moved; one §2.6 row deleted.
 - Create: `docs/developer-guide.md`
 - Modify: `README.md` — one line linking it
 
+**Reset is `flush` → `createsuperuser` → `load_samples`**, not the spec's `flush` then
+`load_samples`: `flush` deletes the superuser too (found in Task 1's real run, 2026-11-22), and
+`createsuperuser` before the load works because of `test_a_superuser_does_not_count_as_data`.
+The guide also says `rm rhythmic/media/routines/sample-*` clears the placeholder files `flush`
+leaves behind — each reload otherwise adds five more under random suffixes.
+
 Sections as the spec's *The guide* lists them, in its order: setup (point at the readme, plus
 `createsuperuser`), load, sit in the shell, read the result, certify, reset, where next. The
 shell section uses `RESPONSES` verbatim and shows F1/F2 (edit a `MarkingTableRow` after
