@@ -319,9 +319,16 @@ submit and certify.
 
 ## Task 4: Sweep and close
 
-- [ ] `../.venv/bin/python tools/mutation_sweep.py` (full, this is plan close), the suite,
+- [x] `../.venv/bin/python tools/mutation_sweep.py` (full, this is plan close), the suite,
       `ruff check .`, `ruff format --check .` — from `rhythmic/`. Zero survivors.
-- [ ] Claude updates `CLAUDE.md`: current state, and next action **Plan 2, sign-in**.
+- [x] Claude updates `CLAUDE.md`: current state, and next action **Plan 2, sign-in**.
+
+**Closed 2026-11-22 at `0a96a79`.** Full sweep: **310 killed, 0 survived, 0 unapplied**, in
+8m11s. Suite 409 passed; `ruff check` and `ruff format --check` clean. The 25 `samples-`
+mutants split 13 to Task 1's file and 12 to the walkthrough; at the Task 2 gate the walkthrough
+mutants ran ~90s each, because `batches_for` guesses `test_load_samples.py` from the module
+name and the walkthrough sits last in `EXAMS_TESTS`. With their killers remembered they ran in
+2s here.
 
 ---
 

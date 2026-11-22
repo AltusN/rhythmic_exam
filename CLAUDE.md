@@ -569,10 +569,11 @@ says nothing whatever about commit messages; don't mistake one for the other.
 
 ## Current state
 
-**Five plans finished: the scoring package (seven tasks), the Django skeleton
+**Six plans finished: the scoring package (seven tasks), the Django skeleton
 (five), the questions app (nine), exams-and-sittings (ten, closed 2026-09-25 at
-`b8d7b6b`) and judge-records (thirteen, closed 2026-11-21 at `9da159b`).** At close the
-suite passed 400 tests, the full sweep killed 285 of 285, and both `ruff check .` and
+`b8d7b6b`), judge-records (thirteen, closed 2026-11-21 at `9da159b`) and the developer
+guide and samples (four, closed 2026-11-22 at `0a96a79`).** At close the suite passed
+409 tests, the full sweep killed 310 of 310, and both `ruff check .` and
 `ruff format --check .` are clean. Run all three from `rhythmic/`.
 
 **Postgres must be running for the full suite to pass.** `docker compose up -d` from
@@ -583,13 +584,17 @@ do not.
 **Don't chase a plan's own test-count estimates** — the questions-app plan predicted
 54 by Task 6 and was written before the tests were.
 
-**Next action: Altus starts Task 1 of**
-`docs/superpowers/plans/2026-11-22-developer-guide-and-samples.md` (written 2026-11-22) —
-the `load_samples` tests, then the command; then the walkthrough test, then Claude writes
-the guide from that test's literals. Then
-Plan 2 (sign-in), then the React island last. The schema page (`74945b5`, 22 tables,
-generated from the catalogue) and the readme (`84d6fb8`) were brought up to date on
-2026-11-21, after the judge-records close.
+**Next action: Plan 2, sign-in** — allauth, Google, the verified-email match against
+`RosterEntry`, and attaching a `User` to a `JudgeProfile` created by the category import.
+Then the React island last. **`docs/developer-guide.md`** is now the newcomer's path:
+`load_samples` (Altus, `f7d094b`) loads an invented practical exam, refusing outside `DEBUG`
+or on a non-empty database, and the guide sits it by hand in the shell. Its numbers are
+`tests/exams/test_samples_walkthrough.py`'s literals, so changing the samples fails that test
+before the guide goes stale. Reset is `flush` → `createsuperuser` → `load_samples`.
+
+**The sweep's filename guess is wrong for `load_samples`** (2026-11-22). Two test files split
+one module's claims, and `batches_for` only guesses `test_load_samples.py`; new walkthrough
+mutants cost ~90s each until their killer is remembered. Correct either way, only slow.
 
 **Judge-records Task 12 landed as seven commits, `3ed332f`…`8a48ef0`;** the plan's Task 12
 section has the detail and the race it leaves open. Task 11's carry-forward notes are in
