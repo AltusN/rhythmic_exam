@@ -282,6 +282,11 @@ shell section uses `RESPONSES` verbatim and shows F1/F2 (edit a `MarkingTableRow
 `start_sitting`; the mark ignores it), F3/F4 at `"4,2"` and `"eight"`, F5 at the component
 percentage. Certify shows the first-cycle cap: examination 4, cap 3, suggested 4.
 
+After `start_sitting`, a short **"what happens if you stop here"** note: enrol the same
+judge again and show the real `EnrolmentRefused` (`ALREADY_ENROLLED`, which no override
+lifts), then point at open question 1. Show the trap as it stands; do not suggest a
+workaround beyond `submit_sitting` in the shell, which scores unanswered items 0.
+
 - [ ] **Step 1:** Write it. Varying output (`candidate_number`, timestamps) shown as `…`.
 - [ ] **Step 2:** `flush`, `load_samples`, and execute **every snippet** in a fresh
       `manage.py shell`; paste real output. Any number that differs from Task 2's literals
@@ -295,3 +300,24 @@ percentage. Certify shows the first-cycle cap: examination 4, cap 3, suggested 4
 - [ ] `../.venv/bin/python tools/mutation_sweep.py` (full, this is plan close), the suite,
       `ruff check .`, `ruff format --check .` — from `rhythmic/`. Zero survivors.
 - [ ] Claude updates `CLAUDE.md`: current state, and next action **Plan 2, sign-in**.
+
+---
+
+## Open questions this plan raises
+
+1. **An abandoned sitting has no way out** (found 2026-11-22, derived from the code, not
+   yet a numbered finding). `enrol` treats any `PENDING` or `IN_PROGRESS` sitting as open,
+   and `ALREADY_ENROLLED` is in `NON_OVERRIDABLE_REFUSALS`, so a judge who walks out **can
+   never be re-enrolled for that exam, even by override**. `prior_practical_sittings` counts
+   every status, so the abandoned sitting **also spends an attempt** against §2.7's retest
+   limit. Nothing closes it: the admin is locked to `start_sitting`/`submit_sitting`
+   (`exams/admin.py:120`), and nothing in `exams/` checks for expiry. The only exit is
+   `submit_sitting` from the shell.
+
+   The design's timer, which moves the candidate on when time expires, would make this
+   unreachable, but the timer lives in the React island, which comes last. **Decision
+   needed, with the exam screen:** auto-submit at expiry (unanswered scores 0, as
+   `submit_sitting` already does), or an official cancels it with a recorded reason, the
+   `override_reason` pattern. **Whether a walked-out sitting counts as a §2.7 attempt is
+   SAGF's call**, not ours. Not built in this plan; the guide shows the trap rather than
+   hiding it.
