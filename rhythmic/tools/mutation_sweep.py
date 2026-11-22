@@ -62,6 +62,7 @@ EXAMS_TESTS = [
     "tests/exams/test_category_import_admin.py",
     "tests/exams/test_enrolement_form_lists_refusals.py",
     "tests/exams/test_load_samples.py",
+    "tests/exams/test_samples_walkthrough.py",
 ]
 ACCOUNTS_TESTS = [
     "tests/accounts/test_models.py",
@@ -2405,6 +2406,86 @@ MUTANTS = [
         "exams/management/commands/load_samples.py",
         '                video=ContentFile(\n                    b"placeholder, not a video",\n                    name=f"sample-{name}.mp4",\n                ),\n',
         '                video=f"routines/sample-{name}.mp4",\n',
+    ),
+    # load_samples, Task 2: only the walkthrough reads these. Every one is killed in
+    # tests/exams/test_samples_walkthrough.py, at enrol or at one of its two asserts.
+    (
+        # The spec's named mutant: the load succeeds with every count right, and only enrol objects.
+        "samples-judge-1-loses-level",
+        "exams/management/commands/load_samples.py",
+        "    (1, [1, 2]),\n",
+        "    (1, [1]),\n",
+    ),
+    (
+        "samples-judge-2-gains-level",
+        "exams/management/commands/load_samples.py",
+        "    (2, [1]),\n",
+        "    (2, [1, 2]),\n",
+    ),
+    (
+        "samples-exam-level-raised",
+        "exams/management/commands/load_samples.py",
+        "level=2, year=2099",
+        "level=3, year=2099",
+    ),
+    (
+        # enrol's Cycle.objects.for_year(2099) raises DoesNotExist. Nothing in Task 1 reads the cycle's years.
+        "samples-cycle-excludes-exam-year",
+        "exams/management/commands/load_samples.py",
+        "last_year=2100",
+        "last_year=2098",
+    ),
+    (
+        "samples-roster-wrong-year",
+        "exams/management/commands/load_samples.py",
+        "            year=2099,\n            levels=levels,",
+        "            year=2098,\n            levels=levels,",
+    ),
+    (
+        # The roster is matched to the profile by sagf_id value, not a foreign key.
+        "samples-roster-sagf-id-drifts",
+        "exams/management/commands/load_samples.py",
+        "        RosterEntry.objects.create(\n            sagf_id=sagf_id,",
+        '        RosterEntry.objects.create(\n            sagf_id=sagf_id + "X",',
+    ),
+    (
+        # Killed at the results literal (DB's grade_name); assess() would raise UnknownGrade next.
+        "samples-band-name-respelled",
+        "exams/management/commands/load_samples.py",
+        '    ("Very Good", Decimal("70")),',
+        '    ("Very good", Decimal("70")),',
+    ),
+    (
+        "samples-band-sets-swapped",
+        "exams/management/commands/load_samples.py",
+        "    Aspect.DA: DIFFICULTY_BANDS,\n    Aspect.DB: DIFFICULTY_BANDS,\n    Aspect.AV: ARTISTRY_EXECUTION_BANDS,\n    Aspect.EX: ARTISTRY_EXECUTION_BANDS,",
+        "    Aspect.DA: ARTISTRY_EXECUTION_BANDS,\n    Aspect.DB: ARTISTRY_EXECUTION_BANDS,\n    Aspect.AV: DIFFICULTY_BANDS,\n    Aspect.EX: DIFFICULTY_BANDS,",
+    ),
+    (
+        "samples-marking-percentage-moved",
+        "exams/management/commands/load_samples.py",
+        '                Decimal("70"),\n                Decimal("40"),',
+        '                Decimal("75"),\n                Decimal("40"),',
+    ),
+    (
+        "samples-difference-step-moved",
+        "exams/management/commands/load_samples.py",
+        'Decimal("0.30")',
+        'Decimal("0.50")',
+    ),
+    (
+        # DB 76.00 -> 70.00 with its grade and the category unchanged: only the percentage literal sees it.
+        "samples-expert-score-moved",
+        "exams/management/commands/load_samples.py",
+        'Decimal("3.30")',
+        'Decimal("3.70")',
+    ),
+    (
+        # Every percentage and grade unchanged; only the category assertion objects.
+        "samples-category-4-execution-raised",
+        "exams/management/commands/load_samples.py",
+        '4: ("Pass", "Pass", "Pass"),',
+        '4: ("Pass", "Good", "Pass"),',
     ),
 ]
 
