@@ -584,9 +584,10 @@ do not.
 **Don't chase a plan's own test-count estimates** — the questions-app plan predicted
 54 by Task 6 and was written before the tests were.
 
-**Next action: Plan 2, sign-in** — allauth, Google, the verified-email match against
-`RosterEntry`, and attaching a `User` to a `JudgeProfile` created by the category import.
-Then the React island last. **`docs/developer-guide.md`** is now the newcomer's path:
+**Next action: Altus starts Task 1 of `docs/superpowers/plans/2026-11-22-sign-in.md`**
+(Plan 2, designed in `docs/superpowers/specs/2026-11-22-sign-in-design.md`): the `certify`
+guard against self-certification, then `enrol` refusing officials, the pure sign-in rule,
+allauth and its adapter, and the judge's sittings page. Then the React island last. **`docs/developer-guide.md`** is now the newcomer's path:
 `load_samples` (Altus, `f7d094b`) loads an invented practical exam, refusing outside `DEBUG`
 or on a non-empty database, and the guide sits it by hand in the shell. Its numbers are
 `tests/exams/test_samples_walkthrough.py`'s literals, so changing the samples fails that test
