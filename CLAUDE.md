@@ -583,9 +583,10 @@ do not.
 **Don't chase a plan's own test-count estimates** — the questions-app plan predicted
 54 by Task 6 and was written before the tests were.
 
-**Next action: Claude writes the plan for the developer guide and sample data** from
-`docs/superpowers/specs/2026-11-04-developer-guide-and-samples-design.md`; Altus builds
-the command and the walkthrough test, then Claude writes the guide from that test. Then
+**Next action: Altus starts Task 1 of**
+`docs/superpowers/plans/2026-11-22-developer-guide-and-samples.md` (written 2026-11-22) —
+the `load_samples` tests, then the command; then the walkthrough test, then Claude writes
+the guide from that test's literals. Then
 Plan 2 (sign-in), then the React island last. The schema page (`74945b5`, 22 tables,
 generated from the catalogue) and the readme (`84d6fb8`) were brought up to date on
 2026-11-21, after the judge-records close.
