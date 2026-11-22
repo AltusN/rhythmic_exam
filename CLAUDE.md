@@ -726,3 +726,10 @@ content in the commit you never read.
 6. **Resolved 2026-08-08.** "Difficulty" in the category rule is `mean(DA, DB)` —
    the mean of the two rounded aspect scores — not a requirement that both reach the
    grade independently. See What this is for the rounding-order argument.
+7. **An abandoned sitting has no way out** (found 2026-11-22). A `PENDING` or
+   `IN_PROGRESS` sitting blocks re-enrolment for that exam with `ALREADY_ENROLLED`,
+   which no override lifts. It also counts against the §2.7 retest limit, and only
+   `submit_sitting` from the shell closes it. **Decide with the exam-screen plan**,
+   where the timer lives: auto-submit at expiry, or an official cancels with a
+   recorded reason. Whether it counts as an attempt is SAGF's call. Detail in the
+   developer-guide plan's Open questions.
