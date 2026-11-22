@@ -124,7 +124,7 @@ setting `settings.DEBUG = True` and `settings.MEDIA_ROOT = tmp_path`. `call_comm
 
 | test | asserts |
 |---|---|
-| `test_the_samples_load_on_an_empty_database` | `list(Apparatus.objects.values_list("name", flat=True)) == ["Rope", "Hoop", "Ball", "Clubs", "Ribbon"]`; the exam's components' `aspect`s in order `== ["DA", "DB", "AV", "EX"]`; **for each component**, its members' apparatus names in order equal the apparatus list **and** every member's `practical_item.aspect == component.aspect`; `PracticalItem` 20, `CategoryRequirement` 12, `RosterEntry` 2; one routine's `video.path` starts with `str(tmp_path)` |
+| `test_the_samples_load_on_an_empty_database` | `list(Apparatus.objects.values_list("name", flat=True)) == ["Rope", "Hoop", "Ball", "Clubs", "Ribbon"]`; the exam's components' `aspect`s in order `== ["DA", "DB", "AV", "EX"]`; **for each component**, its members' apparatus names in order equal the apparatus list **and** every member's `practical_item.aspect == component.aspect`; the **whole §2.6 table** as a set of 12 `(category, dimension, minimum_grade)` literals; the Rope routine's `video.path` starts with `str(tmp_path)` **and** `is_file()` |
 | `test_the_samples_refuse_a_non_empty_database` | parametrized over three setups, one per app, flat-list form with `ids=["accounts", "questions", "exams"]`, each a `lambda` that creates one row: a `RosterEntry`, an `Apparatus(name="Existing", position=9)`, a `Cycle(name="Existing", first_year=2001, last_year=2004)`. `pytest.raises(CommandError, match="flush")`; then `Exam.objects.exists() is False` — the positive control for that is the test above |
 | `test_a_superuser_does_not_count_as_data` | `django_user_model.objects.create_superuser(...)`, then the load succeeds and `Exam.objects.count() == 1` |
 | `test_the_samples_refuse_without_debug` | `settings.DEBUG = False` **on an empty database** (Review Focus 3); `pytest.raises(CommandError, match="DEBUG")`; `Exam.objects.exists() is False` |
@@ -137,6 +137,13 @@ test that passes with no command at all.
 Why the setups in the refusal table avoid the samples' own names (derived): an `Apparatus`
 called `"Rope"` would make the guard-deleted mutant fail on the unique constraint with an
 `IntegrityError`, so the test would go red for a reason that is not the guard.
+
+**Why the whole table and not `count() == 12`** (derived, run 2026-11-22): the walkthrough
+cannot check it. The sample judge's Execution is Pass, so `examination_category`'s `all()`
+gives up on categories 1–3 at Execution and never reads their Artistry minimums — deleting any
+of those three rows leaves Task 2 green, and a *wrong* value in them survives a count as well.
+The counts of `PracticalItem` and `RosterEntry` are dropped: the members loop and Task 2's
+refusal already pin them, and no mutant reaches either.
 
 The failure test needs the command split into module-level steps called in order from
 `handle` — `_load_apparatus`, …, `_load_judges` or whatever you name them — so there is a
