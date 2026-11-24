@@ -2261,8 +2261,8 @@ MUTANTS = [
         # A departure with no reason trips ck_certification_departure_has_reason.
         "sitting-admin-certify-drops-reason",
         "exams/admin.py",
-        'reason=form.cleaned_data["reason"],\n                    )',
-        'reason="",\n                    )',
+        'reason=form.cleaned_data["reason"],\n                        )',
+        'reason="",\n                        )',
     ),
     (
         # The name is the confirmation; without it the absent-then-present pair fails.
