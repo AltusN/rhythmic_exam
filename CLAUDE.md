@@ -71,6 +71,16 @@ a different disguise:
 - **the setup silently never happened**, so the failure observed is a different
   failure — Task 7's inline prefixes, where deleting every `is_correct` key from the
   payload changed nothing;
+- **the kill comes from the order tests ran in** — sign-in Task 1's
+  `test_an_official_cannot_certify_their_own_sitting`. It killed a guard comparing
+  `sitting.pk` with the official's user pk when the whole file ran, and missed it — and
+  the profile-id and `exam_id` slips — when run alone. Postgres sequences are not rolled
+  back between tests, so in a full run the ids had drifted apart by luck; alone, user,
+  profile, exam and sitting are all pk 1 and *any* id equals any other. Fixed by
+  requesting an unused `official` fixture first, so the candidate gets user pk 2, plus
+  an assertion that the ids differ so dropping that fixture fails instead of disarming
+  the test. **Any guard that compares ids across tables needs this; check its mutants
+  with the test run alone**, because a fresh database is the worst case;
 - **the assertion sits inside the failure handler**, so it can only confirm a failure
   and never report one — Task 8's `except SystemExit: assert e.code == 1`, which
   passes whether or not a migration is missing. Both paths return normally: no
