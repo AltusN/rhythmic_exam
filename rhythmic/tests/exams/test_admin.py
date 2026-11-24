@@ -630,3 +630,22 @@ def test_a_stale_suggestion_is_not_certified(
     assert 'name="shown_suggestion" value="1"' in body
     cat_1 = re.search(r'<p id="suggestion">(.*?)</p>', body, re.S).group(1).strip()
     assert cat_1 == "Category 1"
+
+
+@pytest.mark.django_db
+def test_the_admin_refuses_an_official_certifying_their_own_sitting(
+    client, submitted_practical
+):
+    sitting = submitted_practical
+    url = reverse("admin:exams_sitting_certify", args=[sitting.pk])
+    data = {"category": 3, "reason": "", "shown_suggestion": 3}
+    sitting.judge.is_staff = True
+    sitting.judge.save()
+    client.force_login(sitting.judge)
+
+    response = client.post(url, data)
+    assert response.status_code == 200
+
+    body = response.content.decode()
+    assert "You cannot certify your own sitting" in body
+    assert Certification.objects.filter(sitting=sitting).exists() is False

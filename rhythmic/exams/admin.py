@@ -19,7 +19,7 @@ from exams.category_import import (
     parse_categories,
     to_session,
 )
-from exams.certification import assess, certify
+from exams.certification import OfficialIsTheCandidate, assess, certify
 from exams.enrolment import EnrolmentRefused, enrol
 from exams.models import (
     CategoryRequirement,
@@ -231,17 +231,25 @@ class SittingAdmin(SimpleHistoryAdmin):
                         }
                     )
                 else:
-                    certify(
-                        sitting,
-                        official=request.user,
-                        category=Category(form.cleaned_data["category"]),
-                        reason=form.cleaned_data["reason"],
-                    )
-                    messages.success(
-                        request,
-                        f"{sitting.judge.get_full_name()}'s certification successful.",
-                    )
-                    return redirect("admin:exams_sitting_review")
+                    try:
+                        certify(
+                            sitting,
+                            official=request.user,
+                            category=Category(form.cleaned_data["category"]),
+                            reason=form.cleaned_data["reason"],
+                        )
+
+                    except OfficialIsTheCandidate:
+                        messages.error(
+                            request,
+                            "You cannot certify your own sitting.",
+                        )
+                    else:
+                        messages.success(
+                            request,
+                            f"{sitting.judge.get_full_name()}'s certification successful.",
+                        )
+                        return redirect("admin:exams_sitting_review")
         else:
             form = CertificationForm(
                 initial={

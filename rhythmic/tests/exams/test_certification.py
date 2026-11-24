@@ -6,6 +6,7 @@ from django.db import IntegrityError, transaction
 from exams.awards import Category
 from exams.certification import (
     NotAPracticalSitting,
+    OfficialIsTheCandidate,
     ResultsIncomplete,
     SittingNotSubmitted,
     certify,
@@ -311,3 +312,20 @@ def test_a_departure_stores_its_reason_trimmed(official, submitted_practical):
     )
     cert = Certification.objects.get(sitting=submitted_practical)
     assert (cert.category, cert.reason) == (1, "some reason with spaces")
+
+
+@pytest.mark.django_db
+# pytest sets up fixtures that don't depend on each other in the order the parameters are listed, which is what makes the ids differ.
+def test_an_official_cannot_certify_their_own_sitting(official, submitted_practical):
+    with pytest.raises(OfficialIsTheCandidate):
+        certify(
+            submitted_practical,
+            official=submitted_practical.judge,
+            category=Category.ONE,
+            reason="Attempting self-certification",
+        )
+
+    assert Certification.objects.exists() is False
+    assert Sitting.objects.get(pk=submitted_practical.pk).status == Status.SUBMITTED
+
+    assert submitted_practical.judge_id != submitted_practical.pk

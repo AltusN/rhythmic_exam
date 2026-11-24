@@ -21,6 +21,10 @@ class SittingNotSubmitted(Exception):
     pass
 
 
+class OfficialIsTheCandidate(Exception):
+    pass
+
+
 class NotAPracticalSitting(Exception):
     pass
 
@@ -99,6 +103,9 @@ def certify(sitting: Sitting, *, official: User, category: Category, reason: str
     with transaction.atomic():
         # Read the record from the database to ensure we have the latest state
         sitting = Sitting.objects.select_for_update().get(pk=sitting.pk)
+        # a judge cannot be an officiating official for themselves
+        if sitting.judge_id == official.pk:
+            raise OfficialIsTheCandidate()
         if sitting.status != Status.SUBMITTED:
             raise SittingNotSubmitted()
 
