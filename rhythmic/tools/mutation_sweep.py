@@ -1113,19 +1113,33 @@ MUTANTS = [
     ),
     # --- judge records, Task 9 -------------------------------------------------
     (
-        # The guard reads the caller's instance before the locked re-read: a stale
+        # Without the locked re-read the guards read the caller's instance: a stale
         # object still saying SUBMITTED lets an already-certified sitting through.
+        # Re-anchored in sign-in Task 1, when the candidate guard landed between the
+        # re-read and the status check; the old anchor spanned both and went
+        # UNAPPLIED. It also drops the row lock, which no test can see (untested by
+        # design: a race needs two connections).
         "certify-guard-trusts-instance",
         "exams/certification.py",
-        "    with transaction.atomic():\n"
-        "        # Read the record from the database to ensure we have the latest state\n"
-        "        sitting = Sitting.objects.select_for_update().get(pk=sitting.pk)\n"
-        "        if sitting.status != Status.SUBMITTED:\n"
-        "            raise SittingNotSubmitted()\n",
-        "    if sitting.status != Status.SUBMITTED:\n"
-        "        raise SittingNotSubmitted()\n"
-        "    with transaction.atomic():\n"
         "        sitting = Sitting.objects.select_for_update().get(pk=sitting.pk)\n",
+        "",
+    ),
+    (
+        # --- sign-in plan, Task 1. Killer: test_an_official_cannot_certify_their_own_sitting.
+        "certify-candidate-may-certify-themselves",
+        "exams/certification.py",
+        "        if sitting.judge_id == official.pk:\n",
+        "        if False:\n",
+    ),
+    (
+        # Compares a JudgeProfile id with a User id, the plausible slip. Survives
+        # whenever every table's sequence is at 1, so the killer requests
+        # `official` first to push the candidate to user pk 2, and asserts the ids
+        # differ so dropping that fixture fails instead of disarming the test.
+        "certify-candidate-check-reads-profile-id",
+        "exams/certification.py",
+        "sitting.judge_id == official.pk",
+        "sitting.judge.judge_profile.pk == official.pk",
     ),
     (
         "certify-theory-allowed",
@@ -2316,6 +2330,34 @@ MUTANTS = [
         "            )\n"
         "        return render(",
         "                }\n            )\n        return render(",
+    ),
+    # --- The self-certification refusal (sign-in plan, Task 1). Killer:
+    # test_the_admin_refuses_an_official_certifying_their_own_sitting.
+    (
+        # The refusal escapes the view: a 500 in production, a re-raise in tests.
+        "sitting-admin-certify-self-refusal-uncaught",
+        "exams/admin.py",
+        "except OfficialIsTheCandidate:",
+        "except ZeroDivisionError:",
+    ),
+    (
+        # The page re-renders with a 200 and says nothing. The message assertion
+        # objects; this is its run against a page without the string.
+        "sitting-admin-certify-self-refusal-silent",
+        "exams/admin.py",
+        "                        messages.error(\n"
+        "                            request,\n"
+        '                            "You cannot certify your own sitting.",\n'
+        "                        )\n",
+        "                        pass\n",
+    ),
+    (
+        # Success and redirect fall through after the except: the refused official
+        # is told both, and gets a 302. The status assertion objects.
+        "sitting-admin-certify-self-refusal-falls-through",
+        "exams/admin.py",
+        "                    else:\n                        messages.success(",
+        "                    if True:\n                        messages.success(",
     ),
     # load_samples (developer-guide plan, Task 1). The tables, bands, expert scores
     # and judges' levels are pinned by Task 2's walkthrough, and are catalogued there.
