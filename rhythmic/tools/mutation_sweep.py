@@ -68,6 +68,7 @@ ACCOUNTS_TESTS = [
     "tests/accounts/test_models.py",
     "tests/accounts/test_roster.py",
     "tests/accounts/test_roster_admin.py",
+    "tests/accounts/test_signin.py",
 ]
 # By name, through -k: `--deselect` takes a node ID, and node IDs are relative to the
 # rootdir, which is the repository root (pytest.ini) -- so "tests/config/..." matched
@@ -2554,6 +2555,55 @@ MUTANTS = [
         "exams/management/commands/load_samples.py",
         '4: ("Pass", "Pass", "Pass"),',
         '4: ("Pass", "Good", "Pass"),',
+    ),
+    # --- The sign-in rule (sign-in plan, Task 3). Killers are rows of test_decide
+    # in tests/accounts/test_signin.py; one row each unless noted.
+    (
+        # An existing user signs in unverified. Killer: [unverified-existing-user];
+        # [unverified] alone cannot see the order, since it has no user to match.
+        "signin-verified-checked-after-email-match",
+        "accounts/signin.py",
+        "    if not verified:\n"
+        "        return Refused.UNVERIFIED\n"
+        "    if user_with_email is not None:\n"
+        "        return SignInAs(user_with_email.user_id, update_email=False)\n",
+        "    if user_with_email is not None:\n"
+        "        return SignInAs(user_with_email.user_id, update_email=False)\n"
+        "    if not verified:\n"
+        "        return Refused.UNVERIFIED\n",
+    ),
+    (
+        # Step 2 returns on every path, so running it before step 1 makes step 1
+        # unreachable: the swap and the deletion are one mutant. [official-also-on-roster]
+        # is the row that says why it matters -- the official comes back as the judge,
+        # with the judge's email about to be written over theirs.
+        "signin-email-match-skipped",
+        "accounts/signin.py",
+        "    if user_with_email is not None:\n"
+        "        return SignInAs(user_with_email.user_id, update_email=False)\n",
+        "",
+    ),
+    (
+        # Two judges sharing an address: the first id would be taken. Killer: [ambiguous],
+        # which sits on the boundary with exactly two ids.
+        "signin-ambiguous-needs-three",
+        "accounts/signin.py",
+        "len(latest_roster_sagf_ids) > 1",
+        "len(latest_roster_sagf_ids) > 2",
+    ),
+    (
+        # A judge whose roster email changed signs in and keeps the stale address.
+        "signin-email-never-updated",
+        "accounts/signin.py",
+        "update_email=True",
+        "update_email=False",
+    ),
+    (
+        # An official reached through the roster signs in as a candidate.
+        "signin-roster-path-admits-staff",
+        "accounts/signin.py",
+        "    if profile.user.is_staff:",
+        "    if False:",
     ),
 ]
 
