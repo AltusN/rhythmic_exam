@@ -65,6 +65,25 @@ def test_an_ineligible_judge_is_refused_with_reasons(cycles, judge, official):
 
 
 @pytest.mark.django_db
+def test_an_official_cannot_be_enrolled_even_with_an_override(cycles, judge, official):
+    judge.is_staff = True
+    judge.save()
+    exam = _practical(2026)
+    _on_roster(2026)
+
+    with pytest.raises(EnrolmentRefused) as excinfo:
+        enrol(
+            judge,
+            exam,
+            official=official,
+            override_reason="x",
+        )
+
+    assert excinfo.value.refusals == [Refusal.OFFICIAL]
+    assert Sitting.objects.exists() is False
+
+
+@pytest.mark.django_db
 def test_an_override_records_who_and_why(cycles, judge, official):
     exam = _practical(2026)
 

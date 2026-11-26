@@ -57,6 +57,7 @@ def enrol(
                 status__in=[Status.PENDING, Status.IN_PROGRESS],
             ).exists(),
             exam_is_practical=exam.kind == ExamKind.PRACTICAL,
+            judge_is_official=judge.is_staff,
         )
         if (found and not reason) or any(r in NON_OVERRIDABLE_REFUSALS for r in found):
             raise EnrolmentRefused(found)

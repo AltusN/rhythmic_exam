@@ -18,10 +18,11 @@ class Refusal(enum.Enum):
     LEVEL_NOT_PERMITTED = "The roster does not permit this level"
     RETEST_USED = "The one retest this cycle has been used"
     ALREADY_ENROLLED = "Already enrolled for this exam"
+    OFFICIAL = "Officials cannot sit an exam"
 
 
 # These mark a state that must not exist, not a judgement an official may overrule
-NON_OVERRIDABLE_REFUSALS = frozenset({Refusal.ALREADY_ENROLLED})
+NON_OVERRIDABLE_REFUSALS = frozenset({Refusal.ALREADY_ENROLLED, Refusal.OFFICIAL})
 
 
 def refusals(
@@ -31,6 +32,7 @@ def refusals(
     prior_practical_sittings: int,
     has_open_sitting: bool,
     exam_is_practical: bool,
+    judge_is_official: bool,
 ) -> list[Refusal]:
     """Every reason this enrolment breaks a rule, in declaration order.
 
@@ -51,4 +53,6 @@ def refusals(
         found.append(Refusal.RETEST_USED)
     if has_open_sitting:
         found.append(Refusal.ALREADY_ENROLLED)
+    if judge_is_official:
+        found.append(Refusal.OFFICIAL)
     return found

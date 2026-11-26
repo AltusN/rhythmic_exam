@@ -11,6 +11,7 @@ ELIGIBLE = {
     "prior_practical_sittings": 0,
     "has_open_sitting": False,
     "exam_is_practical": True,
+    "judge_is_official": False,
 }
 
 
@@ -34,9 +35,16 @@ ELIGIBLE = {
                 "roster_levels": None,
                 "prior_practical_sittings": 2,
                 "has_open_sitting": True,
+                "judge_is_official": True,
             },
-            [Refusal.NOT_ON_ROSTER, Refusal.RETEST_USED, Refusal.ALREADY_ENROLLED],
+            [
+                Refusal.NOT_ON_ROSTER,
+                Refusal.RETEST_USED,
+                Refusal.ALREADY_ENROLLED,
+                Refusal.OFFICIAL,
+            ],
         ),
+        ({"judge_is_official": True}, [Refusal.OFFICIAL]),
     ],
     ids=[
         "eligible",
@@ -48,6 +56,7 @@ ELIGIBLE = {
         "theory-has-no-retest-limit",
         "already-enrolled",
         "every-refusal-at-once",
+        "official",
     ],
 )
 def test_refusals(changes, expected):
