@@ -904,10 +904,36 @@ MUTANTS = [
         ":",
     ),
     (
+        # Re-anchored in sign-in Task 2, when OFFICIAL joined the set.
         "non-overridable-set-empty",
         "exams/eligibility.py",
-        "NON_OVERRIDABLE_REFUSALS = frozenset({Refusal.ALREADY_ENROLLED})",
+        "NON_OVERRIDABLE_REFUSALS = frozenset({Refusal.ALREADY_ENROLLED, Refusal.OFFICIAL})",
         "NON_OVERRIDABLE_REFUSALS = frozenset()",
+    ),
+    # --- sign-in plan, Task 2 ----------------------------------------------------
+    (
+        # Killers: test_refusals[official], [every-refusal-at-once], and
+        # test_an_official_cannot_be_enrolled_even_with_an_override.
+        "eligibility-official-not-refused",
+        "exams/eligibility.py",
+        "        found.append(Refusal.OFFICIAL)\n",
+        "        pass\n",
+    ),
+    (
+        # An override reason enrols an official. Only the enrolment test sees it:
+        # the pure rule still reports OFFICIAL, enrol just stops treating it as final.
+        "official-refusal-overridable",
+        "exams/eligibility.py",
+        "frozenset({Refusal.ALREADY_ENROLLED, Refusal.OFFICIAL})",
+        "frozenset({Refusal.ALREADY_ENROLLED})",
+    ),
+    (
+        # The rule is right and never consulted. Killer: the enrolment test alone,
+        # since test_refusals passes the flag in directly.
+        "enrol-ignores-staff",
+        "exams/enrolment.py",
+        "judge_is_official=judge.is_staff,",
+        "judge_is_official=False,",
     ),
     (
         "candidate-number-constant",
