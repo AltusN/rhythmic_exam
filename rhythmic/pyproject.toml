@@ -22,7 +22,8 @@ web = [
     "psycopg[binary] >= 3.3",
     "python-dotenv >= 1.2",
     "pillow >= 12.3",
-    "django-simple-history >= 3.13"
+    "django-simple-history >= 3.13",
+    "django-allauth[socialaccount] >= 65.22.1"
 ]
 
 [tool.ruff]
