@@ -69,6 +69,7 @@ ACCOUNTS_TESTS = [
     "tests/accounts/test_roster.py",
     "tests/accounts/test_roster_admin.py",
     "tests/accounts/test_signin.py",
+    "tests/accounts/test_signin_adapter.py",
 ]
 # By name, through -k: `--deselect` takes a node ID, and node IDs are relative to the
 # rootdir, which is the repository root (pytest.ini) -- so "tests/config/..." matched
@@ -2604,6 +2605,103 @@ MUTANTS = [
         "accounts/signin.py",
         "    if profile.user.is_staff:",
         "    if False:",
+    ),
+    # accounts/adapter.py. Untested by design, so no entries: the social adapter's own
+    # is_open_for_signup (pre_social_login settles everyone first), `.lower()` (every
+    # lookup is iexact), updating the email on an email match (differs only in case),
+    # select_for_update (needs two connections) and the settings startup guard.
+    (
+        # The rule runs again for a linked Google account, so a judge whose Google
+        # address is no longer on the roster is refused on a later visit. Killer: the
+        # returning-judge test, whose second email is found nowhere.
+        "adapter-returning-judge-reruns-rule",
+        "accounts/adapter.py",
+        "if sociallogin.is_existing:",
+        "if False:",
+    ),
+    (
+        # The judge's new roster email is never saved on their account.
+        "adapter-email-never-updated",
+        "accounts/adapter.py",
+        "if decision.update_email:",
+        "if False:",
+    ),
+    (
+        # Every year counts, so an old holder of the address makes it ambiguous.
+        "adapter-every-roster-year-counts",
+        "accounts/adapter.py",
+        "                        year=newest,\n",
+        "",
+    ),
+    (
+        # allauth's password signup page makes accounts with no roster check.
+        "adapter-local-signup-open",
+        "accounts/adapter.py",
+        "def is_open_for_signup(self, request):\n        return False",
+        "def is_open_for_signup(self, request):\n        return True",
+    ),
+    (
+        # Google's address is lowercased but User.email keeps its capitals. Killer: the
+        # official test -- capitals must be on the USER, since RosterEntry.save lowers its own.
+        "adapter-user-email-case-sensitive",
+        "accounts/adapter.py",
+        "User.objects.get(email__iexact",
+        "User.objects.get(email",
+    ),
+    (
+        # An address Google never verified is matched against the roster.
+        "adapter-unverified-email-accepted",
+        "accounts/adapter.py",
+        "            if address.verified\n",
+        "",
+    ),
+    (
+        # Officials get a different page, which says who holds the address. The page
+        # named here is allauth's own, so it renders; a missing one would kill by error.
+        "adapter-refusal-names-the-official",
+        "accounts/adapter.py",
+        '"accounts/signin_refused.html",',
+        '"accounts/signin_refused.html"\n'
+        "                    if decision is not Refused.OFFICIAL\n"
+        '                    else "account/signup_closed.html",',
+    ),
+    (
+        # The new user never gets their judge profile.
+        "adapter-profile-not-linked",
+        "accounts/adapter.py",
+        "profile.user = user\n",
+        "pass\n",
+    ),
+    (
+        # The account is made with a blank email.
+        "adapter-new-user-without-email",
+        "accounts/adapter.py",
+        "                    email=email,\n"
+        "                )\n"
+        "                profile.user",
+        "                )\n                profile.user",
+    ),
+    (
+        # Signed in, but the Google account is not stored against the user.
+        "adapter-new-user-google-not-linked",
+        "accounts/adapter.py",
+        "\n                sociallogin.connect(request, user)",
+        "\n                sociallogin.user = user",
+    ),
+    (
+        # The same for a judge who already has an account.
+        "adapter-existing-user-google-not-linked",
+        "accounts/adapter.py",
+        "            sociallogin.connect(request, user)\n            return",
+        "            sociallogin.user = user\n            return",
+    ),
+    (
+        # A failure halfway leaves a user with no profile, and the email match then
+        # signs that user in from there on, so it is never repaired.
+        "adapter-link-not-atomic",
+        "accounts/adapter.py",
+        "with transaction.atomic():",
+        "if True:",
     ),
 ]
 
