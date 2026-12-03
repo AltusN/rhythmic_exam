@@ -594,25 +594,23 @@ do not.
 **Don't chase a plan's own test-count estimates** — the questions-app plan predicted
 54 by Task 6 and was written before the tests were.
 
-**Sign-in Task 4 is mid-Step 2, all of it uncommitted in the working tree** (paused
-2026-11-30). Step 1 (allauth installed and configured, startup guard, migrations) is done
-and verified, and ships with the adapter in Step 5. Of the nine adapter tests in
-`tests/accounts/test_signin_adapter.py`, six are written and **shown red for their own
-reason**: new judge, category import, latest roster entry, email changed, official on
-roster, and the parametrized refusals. **Resume at `test_every_refusal_reads_the_same`:**
-lift the refusal cases into a module constant, give each its own email and `sagf_id`s
-(the three in one database collide on `uq_one_roster_entry_per_judge_per_year`), assert
-each status is 403 and `len(set(bodies)) == 1`. Then the returning-judge and
-local-signup tests, Step 3, the adapter. Carry to review: `has_usable_password` and the
-`SocialAccount` assertion in the first test have never been red; `RosterEntry.Meta.ordering`
-makes a yearless `.first()` correct by accident, so only the dropped-`max(year)` mutant
-tests the latest-entry test. Run tests with `env -u DJANGO_DEBUG` — an exported
-`DJANGO_DEBUG` once hid a misplaced settings line.
+**Sign-in Task 4 is written and committed; its end-of-task sweep has not run** (paused
+2026-12-03). The adapter is `3cdf5f3`, and its 12 catalogue entries follow it in
+`test(accounts): catalogue the sign-in adapter's mutants`. At `3cdf5f3` the suite passed
+436 and ruff was clean; the 12 new mutants were run by name and all killed. **Resume by
+running `tools/mutation_sweep.py --changed`**, then tick Task 4 and start Task 5. Run tests
+with `env -u DJANGO_DEBUG` — an exported `DJANGO_DEBUG` once hid a misplaced settings line.
+
+**A red test can be red for a reason that outlives the code.** Two in Task 4: an email with
+trailing spaces, which allauth drops, so three refusal cases were all "no email"; and a
+roster entry sharing the official's email, so `decide` matched the user first. Both showed
+the expected `302 == 403` before the adapter existed. And a test's input is what the model
+*stores*: capitals put on a `RosterEntry` email are lowercased by `save()`, so only capitals
+on `User.email` test the case-insensitive match.
 
 **Then: the rest of `docs/superpowers/plans/2026-11-22-sign-in.md`**
-(Plan 2, designed in `docs/superpowers/specs/2026-11-22-sign-in-design.md`): the `certify`
-guard against self-certification, then `enrol` refusing officials, the pure sign-in rule,
-allauth and its adapter, and the judge's sittings page. Then the React island last. **`docs/developer-guide.md`** is now the newcomer's path:
+(Plan 2, designed in `docs/superpowers/specs/2026-11-22-sign-in-design.md`): the judge's
+sittings page, a real sign-in with the setup docs, and the close. Then the React island last. **`docs/developer-guide.md`** is now the newcomer's path:
 `load_samples` (Altus, `f7d094b`) loads an invented practical exam, refusing outside `DEBUG`
 or on a non-empty database, and the guide sits it by hand in the shell. Its numbers are
 `tests/exams/test_samples_walkthrough.py`'s literals, so changing the samples fails that test
