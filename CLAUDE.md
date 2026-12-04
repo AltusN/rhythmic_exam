@@ -594,12 +594,11 @@ do not.
 **Don't chase a plan's own test-count estimates** — the questions-app plan predicted
 54 by Task 6 and was written before the tests were.
 
-**Sign-in Task 4 is written and committed; its end-of-task sweep has not run** (paused
-2026-12-03). The adapter is `3cdf5f3`, and its 12 catalogue entries follow it in
-`test(accounts): catalogue the sign-in adapter's mutants`. At `3cdf5f3` the suite passed
-436 and ruff was clean; the 12 new mutants were run by name and all killed. **Resume by
-running `tools/mutation_sweep.py --changed`**, then tick Task 4 and start Task 5. Run tests
-with `env -u DJANGO_DEBUG` — an exported `DJANGO_DEBUG` once hid a misplaced settings line.
+**Sign-in Tasks 1–4 are done** (Task 4 closed 2026-12-04). The adapter is `3cdf5f3`, its
+12 catalogue entries `35f8c7b`; the suite passed 436, ruff was clean, and the `--changed`
+sweep at `81dbba0` killed 12 of 12. **Next is Task 5, "Your sittings"**, which Altus
+writes, tests first. Run tests with `env -u DJANGO_DEBUG` — an exported `DJANGO_DEBUG`
+once hid a misplaced settings line.
 
 **A red test can be red for a reason that outlives the code.** Two in Task 4: an email with
 trailing spaces, which allauth drops, so three refusal cases were all "no email"; and a
