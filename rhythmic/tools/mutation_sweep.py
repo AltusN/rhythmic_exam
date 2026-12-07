@@ -70,6 +70,7 @@ ACCOUNTS_TESTS = [
     "tests/accounts/test_roster_admin.py",
     "tests/accounts/test_signin.py",
     "tests/accounts/test_signin_adapter.py",
+    "tests/accounts/test_my_sittings.py",
 ]
 # By name, through -k: `--deselect` takes a node ID, and node IDs are relative to the
 # rootdir, which is the repository root (pytest.ini) -- so "tests/config/..." matched
@@ -2702,6 +2703,119 @@ MUTANTS = [
         "accounts/adapter.py",
         "with transaction.atomic():",
         "if True:",
+    ),
+    # --- "Your sittings" (sign-in Task 5). The settings LOGIN_URL and
+    # LOGIN_REDIRECT_URL have no entry: the first equals Django's default, the
+    # second is reached only through a real Google sign-in. Untested by design.
+    (
+        # A signed-out visitor sees an empty judge's page instead of signing in.
+        "sittings-signed-out-allowed",
+        "accounts/views.py",
+        "@login_required\ndef my_sittings",
+        "def my_sittings",
+    ),
+    (
+        # An official who is staff but not a superuser lands on a judge's page.
+        # Killed only because the test's user is not a superuser.
+        "sittings-staff-check-superuser",
+        "accounts/views.py",
+        "if request.user.is_staff:",
+        "if request.user.is_superuser:",
+    ),
+    (
+        "sittings-staff-see-judge-page",
+        "accounts/views.py",
+        "if request.user.is_staff:",
+        "if False:",
+    ),
+    (
+        # Every judge's sittings on everyone's page. Also killed by the no-result
+        # test's one-row control, independently.
+        "sittings-every-judge",
+        "accounts/views.py",
+        "filter(judge=request.user)",
+        "all()",
+    ),
+    (
+        # Survived the six tests the plan listed; test_newest_exam_comes_first
+        # was added for it.
+        "sittings-oldest-first",
+        "accounts/views.py",
+        '"-exam__year"',
+        '"exam__year"',
+    ),
+    (
+        "sittings-status-words-swapped",
+        "accounts/views.py",
+        'Status.PENDING: "enrolled",\n    Status.IN_PROGRESS: "in progress",',
+        'Status.PENDING: "in progress",\n    Status.IN_PROGRESS: "enrolled",',
+    ),
+    (
+        # The one the page exists to prevent: marks visible before
+        # certification. Killed by the byte-identical tables of two judges.
+        "sittings-results-before-certification",
+        "accounts/views.py",
+        '            row["results"] = s.results',
+        '        row["results"] = s.results',
+    ),
+    (
+        "sittings-results-reversed",
+        "accounts/views.py",
+        'order_by("component_position")',
+        'order_by("-component_position")',
+    ),
+    (
+        # Three category fields; the test gives each a different value.
+        "sittings-shows-suggested-category",
+        "accounts/views.py",
+        "certification.category)",
+        "certification.suggested_category)",
+    ),
+    (
+        "sittings-shows-examination-category",
+        "accounts/views.py",
+        "certification.category)",
+        "certification.examination_category)",
+    ),
+    (
+        "sittings-template-no-status-words",
+        "accounts/templates/accounts/my_sittings.html",
+        "<td>{{ row.words }}</td>",
+        "<td></td>",
+    ),
+    (
+        "sittings-template-no-category",
+        "accounts/templates/accounts/my_sittings.html",
+        "<td>{{ row.category }}</td>",
+        "<td></td>",
+    ),
+    (
+        # Killed only because the test's component names do not contain the
+        # aspect code; with f"Component {aspect}" it survived.
+        "sittings-template-name-not-aspect",
+        "accounts/templates/accounts/my_sittings.html",
+        "{{ result.aspect }}",
+        "{{ result.component_name }}",
+    ),
+    (
+        "sittings-template-no-grade",
+        "accounts/templates/accounts/my_sittings.html",
+        "{{ result.grade_name }}",
+        "",
+    ),
+    (
+        "sittings-template-no-sign-out",
+        "accounts/templates/accounts/my_sittings.html",
+        "action=\"{% url 'account_logout' %}\"",
+        'action=""',
+    ),
+    (
+        # The test client skips CSRF, so only reading the page sees this; in a
+        # browser every sign-out would be a 403.
+        "sittings-template-no-csrf",
+        "accounts/templates/accounts/my_sittings.html",
+        "{% csrf_token %}",
+        "",
     ),
 ]
 
