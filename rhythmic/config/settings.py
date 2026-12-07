@@ -132,6 +132,9 @@ AUTHENTICATION_BACKENDS = [
     "allauth.account.auth_backends.AuthenticationBackend",
 ]
 
+LOGIN_URL = "account_login"
+LOGIN_REDIRECT_URL = "my_sittings"
+
 
 # Internationalization
 # https://docs.djangoproject.com/en/6.1/topics/i18n/

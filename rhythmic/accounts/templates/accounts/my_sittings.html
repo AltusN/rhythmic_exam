@@ -1,0 +1,27 @@
+<h1>Your Sittings</h1>
+<table id="sittings">
+    {% for row in rows %}
+        <tr>
+            <td>{{ row.sitting.exam.year }}</td>
+            <td>{{ row.sitting.exam.level }}</td>
+            <td>{{ row.sitting.exam.get_kind_display }}</td>
+            <td>{{ row.words }}</td>
+            {% if row.category %}
+                <td>{{ row.category }}</td>
+            {% endif %}
+            {% if row.results %}
+                <td>
+                    <ul>
+                        {% for result in row.results %}
+                            <li>{{ result.aspect }}: {{ result.percentage }} - {{ result.grade_name }}</li>
+                        {% endfor %}
+                    </ul>
+                </td>
+            {% endif %}
+        </tr>
+    {% endfor %}
+</table>
+<form method="post" action="{% url 'account_logout' %}">
+    {% csrf_token %}
+    <button type="submit">Sign Out</button>
+</form>
