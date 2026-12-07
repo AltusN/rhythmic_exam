@@ -594,11 +594,16 @@ do not.
 **Don't chase a plan's own test-count estimates** — the questions-app plan predicted
 54 by Task 6 and was written before the tests were.
 
-**Sign-in Tasks 1–4 are done** (Task 4 closed 2026-12-04). The adapter is `3cdf5f3`, its
-12 catalogue entries `35f8c7b`; the suite passed 436, ruff was clean, and the `--changed`
-sweep at `81dbba0` killed 12 of 12. **Next is Task 5, "Your sittings"**, which Altus
-writes, tests first. Run tests with `env -u DJANGO_DEBUG` — an exported `DJANGO_DEBUG`
-once hid a misplaced settings line.
+**Sign-in Tasks 1–5 are done** (Task 5 closed 2026-12-07). The sittings page is `d7c6b57`,
+its 16 catalogue entries `cdbf222`; the suite passed 446, and the `--changed` sweep killed
+16 of 16. **Next is Task 6**, which starts with Altus creating a Google OAuth client; it
+is also the only check on `LOGIN_REDIRECT_URL`, which no test reaches. Run tests with
+`env -u DJANGO_DEBUG` — an exported `DJANGO_DEBUG` once hid a misplaced settings line.
+
+**Page tests: test data that nests one value in another hides which one the page
+printed.** Task 5 found two: `"Good"` inside `"Very Good"`, and components named
+`f"Component {aspect}"`, which let a template printing `component_name` pass for the
+aspect. Choose values no other expected string contains.
 
 **A red test can be red for a reason that outlives the code.** Two in Task 4: an email with
 trailing spaces, which allauth drops, so three refusal cases were all "no email"; and a
