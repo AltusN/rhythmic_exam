@@ -245,3 +245,10 @@ def test_google_is_asked_for_the_email(client):
     assert response.status_code == 302
     params = parse_qs(urlsplit(response["Location"]).query)
     assert "email" in params["scope"][0]
+
+
+@pytest.mark.django_db
+def test_signing_out_lands_on_the_sign_in_page(client):
+    response = client.get(reverse("account_logout"), follow=True)
+    assert response.status_code == 200
+    assert response.redirect_chain[-1][0] == reverse("account_login")

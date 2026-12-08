@@ -134,6 +134,7 @@ AUTHENTICATION_BACKENDS = [
 
 LOGIN_URL = "account_login"
 LOGIN_REDIRECT_URL = "my_sittings"
+ACCOUNT_LOGOUT_REDIRECT_URL = "account_login"
 
 
 # Internationalization
