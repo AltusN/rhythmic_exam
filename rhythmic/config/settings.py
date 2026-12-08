@@ -174,6 +174,7 @@ SOCIALACCOUNT_PROVIDERS = {
             "key": "",
         },
         "OAUTH_PKCE_ENABLED": True,
+        "SCOPE": ["email", "profile"],
     }
 }
 

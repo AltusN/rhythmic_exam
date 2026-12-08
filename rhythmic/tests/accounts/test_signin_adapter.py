@@ -1,3 +1,5 @@
+from urllib.parse import parse_qs, urlsplit
+
 import pytest
 from allauth.core import context
 from allauth.socialaccount.adapter import get_adapter
@@ -7,6 +9,7 @@ from django.contrib.auth.middleware import AuthenticationMiddleware
 from django.contrib.messages.middleware import MessageMiddleware
 from django.contrib.sessions.middleware import SessionMiddleware
 from django.test import RequestFactory
+from django.urls import reverse
 
 from accounts.models import JudgeProfile, RosterEntry
 
@@ -234,3 +237,11 @@ def test_a_failed_link_leaves_nothing_behind(django_user_model, monkeypatch):
         sign_in_with_google(entry.email)
 
     assert django_user_model.objects.count() == 0
+
+
+@pytest.mark.django_db
+def test_google_is_asked_for_the_email(client):
+    response = client.post(reverse("google_login"))
+    assert response.status_code == 302
+    params = parse_qs(urlsplit(response["Location"]).query)
+    assert "email" in params["scope"][0]
