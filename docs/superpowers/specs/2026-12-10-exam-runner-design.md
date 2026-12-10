@@ -71,7 +71,7 @@ Each of the twenty items passes through these phases, in order:
 
 | phase | begins | ends | a reload does |
 |---|---|---|---|
-| `LEAD_IN` | the previous item closes (the sitting starts, for the first) | the judge presses Start, or the lead-in countdown runs out and the video starts | returns to the lead-in |
+| `LEAD_IN` | the previous item closes (`started_at + prep_seconds`, for the first) | the judge presses Start, or the lead-in countdown runs out and the video starts | returns to the lead-in |
 | `PLAYING` | the server stamps `video_started_at` | `video_seconds` later | **forfeits the item**: blank, closed `FORFEITED`, next item |
 | `SCORING` | `video_started_at + video_seconds` | `+ score_seconds` | resumes with the server's remaining time |
 | closed | a mark arrives in time (`ANSWERED`), or the deadline passes (`EXPIRED`) | | |
@@ -91,9 +91,11 @@ Each of the twenty items passes through these phases, in order:
 - **The lead-in is server-bounded too** *(my call)*: if the video has not started by
   `opened_at + lead_in_seconds + grace_seconds`, the item closes `EXPIRED`. Otherwise a
   candidate could close the tab in a lead-in and pin the sitting open indefinitely.
-- **The sitting ends** when every item is closed (the runner submits it) or at
-  `expires_at` = `started_at` + the worst-case length of every item, whichever is first. Both
-  paths call `submit_sitting`. An official still reviews before certifying.
+- **The sitting ends** when every item is closed, and the settle step then calls
+  `submit_sitting`. No stored `expires_at` is needed (amended 2026-12-10, while planning):
+  the cascade above closes every item once the worst case has passed, so an abandoned
+  sitting is submitted by the first request that finds it. An official still reviews before
+  certifying.
 - **Lazy expiry must be settled before anything reads a status.** An abandoned sitting stays
   `IN_PROGRESS` until something touches it, and that is exactly what blocks re-enrolment
   today (`CLAUDE.md`, open question 7). So `settle(sitting)`, which applies the rules above
@@ -120,18 +122,23 @@ rule.
 
 On `SittingItem`: `video_started_at` (null until playing) and, when closed, `closed_at` and
 `closed_reason` (`ANSWERED`, `EXPIRED`, `FORFEITED`). `opened_at` is not stored: it is the
-previous item's `closed_at`, or `Sitting.started_at` for the first. On `Sitting`:
-`expires_at`.
+previous item's `closed_at`, or `Sitting.started_at` for the first. Nothing is added to `Sitting` beyond the frozen timings.
 
 **The timings are frozen at start, like everything else (F1).** `start_sitting` copies
-`lead_in_seconds`, `score_seconds` and `grace_seconds` onto the sitting, and each routine's
+`prep_seconds`, `lead_in_seconds`, `score_seconds` and `grace_seconds` onto the sitting, and each routine's
 `video_seconds` into the item's snapshot. Editing the exam or a routine afterwards must not
-change a sitting in progress. The three timings are fields on `Exam`, as data, not
+change a sitting in progress. The four timings are fields on `Exam`, as data, not
 literals; their real values are SAGF's call, and the sample data uses invented ones.
 
 `Routine` gains a video length in seconds. Whether an official types it or it is read from
 the file at upload is the builder's call; either way it is stored, because the server must
 not depend on the browser to say how long a video is.
+
+**`prep_seconds` exists because of a race found while planning.** The files cannot be
+fetched before the sitting starts, since the gate needs the frozen items, but the first
+lead-in must not run while five videos download. So the first item opens `prep_seconds`
+after `started_at`, and the browser fetches all five blobs inside that window ("Preparing,
+3 of 5"). Every later fetch is already cached.
 
 ### The JSON API
 
@@ -156,12 +163,13 @@ same way (404), so the API does not reveal which sittings exist.
 
 ### Delivering the video
 
-`GET …/video/<position>/` serves a routine's file only to the sitting's own judge, while
-the sitting is `IN_PROGRESS`, and only a file in that sitting's items. The browser fetches
+`GET …/video/<routine_id>/` serves a routine's file only to the sitting's own judge, while
+the sitting is `IN_PROGRESS`, and only a routine in that sitting's items. It is keyed by
+routine, not position, so twenty viewings share five downloads and the cache hits. The browser fetches
 the five distinct files the exam uses, once each (twenty viewings share five downloads),
 with `fetch`, reads each with `Response.blob()` and plays it from
-`URL.createObjectURL(blob)`. The `<video>` has no controls. The next video is fetched
-during the current item's score window. The legacy files are 0.4 to 10.7 MB, so five fit
+`URL.createObjectURL(blob)`. The `<video>` has no controls. All five are
+fetched during the prep window. The legacy files are 0.4 to 10.7 MB, so five fit
 in memory.
 
 ### The React island
@@ -216,7 +224,7 @@ chosen time (an injected `now` is preferred to a time-travel dependency).
 
 1. The lead-in is server-bounded.
 2. Expiry is lazy, with `closed_at` set to the deadline.
-3. `expires_at` is `started_at` plus the worst case of every item.
+3. ~~`expires_at`~~ Dropped while planning: the cascade makes it redundant.
 4. Build with `vite build --watch`, not the Vite dev server.
 5. The video endpoint serves only the signed-in judge's own started sitting.
 6. All unknown or foreign sittings answer 404.
