@@ -2634,12 +2634,39 @@ MUTANTS = [
         "                        year=newest,\n",
         "",
     ),
+    # --- Settings the first real sign-in found missing (sign-in Task 6). None of these is
+    # code a test can import: each is a line of config/settings.py, and what it changes
+    # is what we send to Google or which allauth URLs exist. `config/` has no scope in
+    # SCOPES, so each runs against everything until its killer is remembered.
+    # Not catalogued, untested by design: ACCOUNT_EMAIL_VERIFICATION = "none". allauth
+    # insists on it beside SOCIALACCOUNT_ONLY, but only through a system check, and
+    # pytest does not run the checks.
     (
-        # allauth's password signup page makes accounts with no roster check.
-        "adapter-local-signup-open",
-        "accounts/adapter.py",
-        "def is_open_for_signup(self, request):\n        return False",
-        "def is_open_for_signup(self, request):\n        return True",
+        # allauth asks Google for `profile` alone, so no email comes back and the rule
+        # refuses every judge as unverified. Every adapter test supplies the email itself,
+        # so only the redirect to Google can see it. Killer:
+        # test_google_is_asked_for_the_email.
+        "signin-google-scope-without-email",
+        "config/settings.py",
+        '"SCOPE": ["email", "profile"],',
+        '"SCOPE": ["profile"],',
+    ),
+    (
+        # allauth's default after signing out is `/`, which has no page. Killer:
+        # test_signing_out_lands_on_the_sign_in_page, which follows the redirect.
+        "signin-logout-redirects-to-nothing",
+        "config/settings.py",
+        'ACCOUNT_LOGOUT_REDIRECT_URL = "account_login"\n',
+        "",
+    ),
+    (
+        # allauth's local accounts come back: password reset, which lets a passwordless
+        # judge set a password and skip the roster rule, and password signup. Killers:
+        # test_there_is_no_password_reset and test_local_signup_is_closed.
+        "signin-local-accounts-allowed",
+        "config/settings.py",
+        "SOCIALACCOUNT_ONLY = True",
+        "SOCIALACCOUNT_ONLY = False",
     ),
     (
         # Google's address is lowercased but User.email keeps its capitals. Killer: the
