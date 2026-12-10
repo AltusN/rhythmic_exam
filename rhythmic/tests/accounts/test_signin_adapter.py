@@ -252,3 +252,9 @@ def test_signing_out_lands_on_the_sign_in_page(client):
     response = client.get(reverse("account_logout"), follow=True)
     assert response.status_code == 200
     assert response.redirect_chain[-1][0] == reverse("account_login")
+
+
+@pytest.mark.django_db
+def test_there_is_not_password_reset(client):
+    response = client.get("/accounts/password/reset/")
+    assert response.status_code == 404

@@ -1,4 +1,3 @@
-from allauth.account.adapter import DefaultAccountAdapter
 from allauth.core.exceptions import ImmediateHttpResponse
 from allauth.socialaccount.adapter import DefaultSocialAccountAdapter
 from django.contrib.auth import get_user_model
@@ -15,11 +14,6 @@ from accounts.signin import (
     UserFacts,
     decide,
 )
-
-
-class AccountAdapter(DefaultAccountAdapter):
-    def is_open_for_signup(self, request):
-        return False
 
 
 class SocialAccountAdapter(DefaultSocialAccountAdapter):
