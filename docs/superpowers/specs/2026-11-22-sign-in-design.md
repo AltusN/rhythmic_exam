@@ -39,6 +39,10 @@ as the wrong judge's sittings.
   | `CERTIFIED` | the **awarded category**, and the **four aspect results** behind it: aspect, percentage, grade (Altus) |
 
 - **Officials sign in with Google, the admin password, or both** (Altus).
+- **Judges sign in with Google only** (Altus, 2026-12-10), with no local password, signup or
+  reset. Considered and declined for this rebuild: it needs an account before first sign-in
+  and outgoing mail for verification. Enforced by `SOCIALACCOUNT_ONLY`; see the plan's
+  Global Constraints for what the first real sign-in found.
 - **An official is never a candidate, and never certifies their own sitting** (Altus),
   enforced in code (see Officials).
 
