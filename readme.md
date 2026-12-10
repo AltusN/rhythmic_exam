@@ -64,6 +64,14 @@ cd rhythmic
 ../.venv/bin/python manage.py migrate
 ```
 
+Judges sign in with Google, and there is no password route for them. To try that
+locally you need a Google OAuth client, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`
+in `.env`, and a roster entry for your address; the
+[developer guide](docs/developer-guide.md#7-sign-in-as-a-judge) walks through it. The
+keys may stay blank while `DJANGO_DEBUG=true`, and everything except signing in works
+without them. Outside `DEBUG` the app refuses to start without them. Open the site as
+`127.0.0.1`, never `localhost`: that is the address Google is told about.
+
 Next, to see what the system actually does, follow the
 [developer guide](docs/developer-guide.md): it loads an invented practical exam and
 walks you through sitting it, marking it and certifying it by hand in the shell.

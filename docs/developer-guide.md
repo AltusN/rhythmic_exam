@@ -2,7 +2,7 @@
 
 This guide takes you from a working checkout to **watching the system do its one real
 job**: a judge sits a practical exam, it is marked, it produces a category, and an
-official certifies it. There is no candidate screen yet, so you drive every step
+official certifies it. There is no screen for sitting the exam yet, so you drive every step
 yourself in `manage.py shell`, and after each one you look at what changed.
 
 Allow about an hour. By the end you should know which function does each step:
@@ -391,7 +391,112 @@ all: it marks a state that must not exist, not a judgement an official may overr
 The same refusal, and the override, are available in the admin under **Exams →
 Sittings → Enrol**.
 
-## 7. Start again
+## 7. Sign in as a judge
+
+Everything so far drove the system from the shell. This section is the one place a
+judge uses it as a judge would: signing in with Google and landing on **Your Sittings**,
+the page that lists their own sittings and nothing else. It needs a Google account and a
+few minutes in Google's console, so skip it if you only want the marking.
+
+**The rule.** A judge has no password. Google proves who they are, and the system matches
+the address Google has *verified* against the roster (`accounts/signin.py`). A judge who
+is on the roster gets an account the first time; anyone else is refused, with the same
+page whatever the reason. Officials keep the admin password at `/admin/login/`.
+
+### Create a Google OAuth client
+
+In the [Google Cloud console](https://console.cloud.google.com/) (the menu names move
+around; the settings below are what matter):
+
+1. Create a project.
+2. Set up the **OAuth consent screen**: audience **External**, publishing status
+   **Testing**. Add **two test users**: your own Google account, and a second one you will
+   keep *off* the roster. Google refuses anyone else while the app is in testing, and you
+   need the second account to see a refusal.
+3. Create a **Web application** client. Leave **Authorised JavaScript origins** empty:
+   the code exchange happens on the server. Under **Authorised redirect URIs** add
+   exactly:
+
+   ```
+   http://127.0.0.1:8000/accounts/google/login/callback/
+   ```
+
+   The trailing slash matters. Google compares the address as text.
+
+4. Copy the client ID and secret into `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in
+   `.env`, then **restart the server**: `.env` is read once, at startup. Never commit
+   either value.
+
+### Put yourself on the roster
+
+In the shell, with an `sagf_id` that is not one of the samples':
+
+```python
+from accounts.models import RosterEntry
+RosterEntry.objects.create(sagf_id="DEV-1", email="you@gmail.com", year=2026, levels=[1])
+```
+
+Use the address of the first Google account, in any capitals; the roster stores it
+lowercased.
+
+### Sign in
+
+Open a **private window**, so no admin session is in the way, and go to
+<http://127.0.0.1:8000/accounts/google/login/>.
+
+- **Use `127.0.0.1`, not `localhost`.** Django builds the redirect address from the one in
+  your browser. `localhost` gives Google's `Error 400: redirect_uri_mismatch`, because
+  the console only lists `127.0.0.1`.
+- You first see allauth's page, **Sign In Via Google**: "You are about to sign in using a
+  third-party account from Google." Press **Continue**.
+- Google asks you to choose an account, and may ask you to approve sharing your email
+  address. The system requests the email explicitly; without it every judge would be refused as
+  unverified.
+- You land on **Your Sittings**: an empty table and a **Sign Out** button. Empty is right,
+  since nothing has enrolled you.
+
+In the admin you can now see the new user under **Accounts → Users** (username `DEV-1`,
+no password), the **Judge profiles** row linked to it, and the Google account under
+**Social accounts**.
+
+### Sign out, then be refused
+
+**Sign Out** returns you to the **Sign In** page, which offers Google and nothing else.
+Sign in again, this time with the second account. The page is:
+
+> **Sign In Refused**
+> Please contact SAGF
+
+It is a 403, and it is the same page for every reason: not on the roster, an unverified
+address, two judges sharing one address, or an official's address matched through the
+roster. It never says which, so the page cannot be used to find out who is on the roster.
+Nothing is written: no user, no profile, no Google account.
+
+Two things that look like faults and are not:
+
+- **Deleting your roster entry will not get you refused.** After the first sign-in your
+  Google account is linked, and a linked account is recognised before the roster is
+  consulted. Refusal needs an account that has never signed in, which is why there are
+  two.
+- **A Google error page is not our refusal.** If Google stops you before the callback,
+  the account is probably not a test user on the consent screen. The refusal page above
+  is ours, from our code.
+
+### There is no password route
+
+The sign-in page has no password form, no signup and no "forgot password". They are
+switched off (`SOCIALACCOUNT_ONLY`), because allauth's password reset would let a judge
+who has never had a password set one, and sign in without the roster rule. A judge who
+cannot use Google cannot sign in; the rebuild accepts that.
+
+### Before this goes anywhere real
+
+The callback address must be added to the Google console as an `https` address on the real
+domain, as well as the `127.0.0.1` one. Outside `DEBUG` the app refuses to start if either
+Google value is blank, so that a missing key fails at launch and not in front of a
+candidate.
+
+## 8. Start again
 
 ```bash
 ../.venv/bin/python manage.py flush
@@ -399,8 +504,8 @@ Sittings → Enrol**.
 ../.venv/bin/python manage.py load_samples
 ```
 
-`flush` empties **every table**, including your superuser, which is why
-`createsuperuser` comes before the load. On a database you care about, don't: there is
+`flush` empties **every table**, including your superuser and any Google account you
+linked in section 7, which is why `createsuperuser` comes before the load. On a database you care about, don't: there is
 deliberately no command that removes only the samples, because once you have sat the
 exam they are tied to sittings, results and history rows, and a selective delete is one
 mistake away from deleting a real candidate's record.
@@ -413,7 +518,7 @@ them:
 rm rhythmic/media/routines/sample-*
 ```
 
-## 8. Where to go next
+## 9. Where to go next
 
 - **The design**:
   [`docs/superpowers/specs/2026-07-28-rhythmic-exam-rebuild-design.md`](superpowers/specs/2026-07-28-rhythmic-exam-rebuild-design.md).
