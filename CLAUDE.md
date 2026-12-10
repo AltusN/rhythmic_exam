@@ -594,11 +594,26 @@ do not.
 **Don't chase a plan's own test-count estimates** — the questions-app plan predicted
 54 by Task 6 and was written before the tests were.
 
-**Sign-in Tasks 1–5 are done** (Task 5 closed 2026-12-07). The sittings page is `d7c6b57`,
-its 16 catalogue entries `cdbf222`; the suite passed 446, and the `--changed` sweep killed
-16 of 16. **Next is Task 6**, which starts with Altus creating a Google OAuth client; it
-is also the only check on `LOGIN_REDIRECT_URL`, which no test reaches. Run tests with
-`env -u DJANGO_DEBUG` — an exported `DJANGO_DEBUG` once hid a misplaced settings line.
+**Sign-in is finished** (seven tasks, closed 2026-12-10). At close the suite passed 449, the
+full sweep killed 353 of 353, and both ruff checks are clean. Judges sign in **with Google
+only** (Altus, 2026-12-10): `SOCIALACCOUNT_ONLY`, so allauth's password sign-in, signup and
+reset are gone; officials keep the admin password at `/admin/login/`. The spec's two
+amendments are built. **Next is the React island** (the exam screen, where the timer lives);
+self-enrolment and other providers stay deferred. Run tests with `env -u DJANGO_DEBUG` — an
+exported `DJANGO_DEBUG` once hid a misplaced settings line.
+
+**The first real sign-in found three defects 446 tests and a clean sweep could not** (Task 6,
+`f6fba7b`, `00c450a`, `f786fa0`): allauth asked Google for `profile` alone, so no email came
+back and **every judge was refused as unverified**; sign-out redirected to `/`, which has no
+page; and allauth's password reset let a passwordless judge set a password and skip the
+roster rule. This is the "test supplies the value it checks" disguise at a third party's
+boundary: every adapter test *handed the adapter an email*, so none could see that we never
+asked Google for one. **A test of a reply built by hand says nothing about the request.**
+Assert what is sent (the `scope` in the redirect to Google), and press the buttons a page
+offers with `follow=True`. Also, from the run: open the site as `127.0.0.1`, never
+`localhost` (`redirect_uri_mismatch`), and a linked Google account skips the rule, so
+refusal needs a second account that has never signed in. Closing signup did not close
+reset: turn off the whole group, not one page. Detail is in the plan's Global Constraints.
 
 **Page tests: test data that nests one value in another hides which one the page
 printed.** Task 5 found two: `"Good"` inside `"Very Good"`, and components named
@@ -612,9 +627,8 @@ the expected `302 == 403` before the adapter existed. And a test's input is what
 *stores*: capitals put on a `RosterEntry` email are lowercased by `save()`, so only capitals
 on `User.email` test the case-insensitive match.
 
-**Then: the rest of `docs/superpowers/plans/2026-11-22-sign-in.md`**
-(Plan 2, designed in `docs/superpowers/specs/2026-11-22-sign-in-design.md`): the judge's
-sittings page, a real sign-in with the setup docs, and the close. Then the React island last. **`docs/developer-guide.md`** is now the newcomer's path:
+**Sign-in was `docs/superpowers/plans/2026-11-22-sign-in.md`**
+(Plan 2, designed in `docs/superpowers/specs/2026-11-22-sign-in-design.md`). **`docs/developer-guide.md`** is the newcomer's path, and section 7 signs in as a judge:
 `load_samples` (Altus, `f7d094b`) loads an invented practical exam, refusing outside `DEBUG`
 or on a non-empty database, and the guide sits it by hand in the shell. Its numbers are
 `tests/exams/test_samples_walkthrough.py`'s literals, so changing the samples fails that test
