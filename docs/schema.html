@@ -432,6 +432,15 @@ erDiagram
       </article>
 
       <article class="note">
+        <span class="tag">check</span>
+        <h3>A practical exam needs all four timings</h3>
+        <p><code>ck_practical_exam_has_timings</code> says: not a practical, or all four of <code>prep_seconds</code>, <code>lead_in_seconds</code>, <code>score_seconds</code> and <code>grace_seconds</code> are set. A theory exam may leave them <code>NULL</code>. <code>NULL</code> means "not set", never zero, so a deadline can never be computed from an absent timing. <code>video_seconds</code> on a routine is nullable for the same reason, and the runner must refuse an item whose routine has none.</p>
+        <pre>CHECK ( kind &lt;&gt; 'PRACTICAL'
+     OR (prep_seconds IS NOT NULL AND lead_in_seconds IS NOT NULL
+         AND score_seconds IS NOT NULL AND grace_seconds IS NOT NULL) )</pre>
+      </article>
+
+      <article class="note">
         <span class="tag">timing</span>
         <h3>Position rules, checked at different moments</h3>
         <p>Both block tables defer their <code>(parent, position)</code> uniqueness to <code>COMMIT</code>, so code rewriting positions inside one transaction can swap two of them. Every other position rule in the database is immediate and fires on each row write. The difference is invisible in any diagram and decides whether a reorder succeeds.</p>
@@ -573,6 +582,7 @@ aspect, component_aspect              varchar(2)   <span class="rule">no check, 
           <div class="col"><span class="n">id<span class="key">PK</span></span><span class="t">bigint</span></div>
           <div class="col"><span class="n">label</span><span class="t">varchar(200)</span></div>
           <div class="col"><span class="n">video</span><span class="t">varchar(100)</span></div>
+          <div class="col"><span class="n">video_seconds</span><span class="t">integer, null</span></div>
           <div class="col"><span class="n">apparatus_id<span class="key">FK</span></span><span class="t">bigint</span></div>
         </div>
       </div>
@@ -639,6 +649,10 @@ aspect, component_aspect              varchar(2)   <span class="rule">no check, 
           <div class="col"><span class="n">level<span class="key">UK</span></span><span class="t">smallint</span></div>
           <div class="col"><span class="n">year<span class="key">UK</span></span><span class="t">smallint</span></div>
           <div class="col"><span class="n">kind<span class="key">UK</span></span><span class="t">varchar(9)</span></div>
+          <div class="col"><span class="n">prep_seconds</span><span class="t">smallint, null</span></div>
+          <div class="col"><span class="n">lead_in_seconds</span><span class="t">smallint, null</span></div>
+          <div class="col"><span class="n">score_seconds</span><span class="t">smallint, null</span></div>
+          <div class="col"><span class="n">grace_seconds</span><span class="t">smallint, null</span></div>
         </div>
       </div>
 

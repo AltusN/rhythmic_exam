@@ -23,6 +23,7 @@ from exams.models import (
 from exams.models.definition import Cycle
 from exams.models.sitting import ComponentResult
 from questions.models import Apparatus, Aspect, Option, PracticalItem, Question, Routine
+from tests.timings import TIMINGS
 
 
 @pytest.fixture
@@ -70,7 +71,7 @@ def test_a_practical_component_takes_members_through_the_admin(admin_client):
     practical_item = PracticalItem.objects.create(
         routine=routine, aspect=Aspect.DA, expert_score=Decimal("8.50")
     )
-    exam = Exam.objects.create(level=1, year=2026, kind=ExamKind.PRACTICAL)
+    exam = Exam.objects.create(level=1, year=2026, kind=ExamKind.PRACTICAL, **TIMINGS)
     component = ExamComponent.objects.create(
         exam=exam,
         name="Compnent DA",

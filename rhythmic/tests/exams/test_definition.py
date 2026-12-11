@@ -5,6 +5,7 @@ from django.apps import apps
 from django.db import IntegrityError
 
 from exams.models import Exam, ExamComponent, ExamKind, MarkingScheme
+from tests.timings import TIMINGS
 
 
 def test_exams_app_exists():
@@ -17,16 +18,8 @@ def test_exams_app_exists():
 
 @pytest.mark.django_db
 def test_two_exams_can_share_a_level_across_years():
-    exam1 = Exam.objects.create(
-        kind=ExamKind.PRACTICAL,
-        level=1,
-        year=2023,
-    )
-    exam2 = Exam.objects.create(
-        kind=ExamKind.PRACTICAL,
-        level=1,
-        year=2024,
-    )
+    exam1 = Exam.objects.create(kind=ExamKind.PRACTICAL, level=1, year=2023, **TIMINGS)
+    exam2 = Exam.objects.create(kind=ExamKind.PRACTICAL, level=1, year=2024, **TIMINGS)
 
     assert Exam.objects.count() == 2
     assert exam1.year != exam2.year
@@ -34,53 +27,30 @@ def test_two_exams_can_share_a_level_across_years():
 
 @pytest.mark.django_db
 def test_a_duplicate_level_year_kind_is_refused():
-    Exam.objects.create(
-        kind=ExamKind.PRACTICAL,
-        level=1,
-        year=2023,
-    )
+    Exam.objects.create(kind=ExamKind.PRACTICAL, level=1, year=2023, **TIMINGS)
 
     with pytest.raises(IntegrityError, match="uq_one_exam_per_level_year_kind"):
-        Exam.objects.create(
-            kind=ExamKind.PRACTICAL,
-            level=1,
-            year=2023,
-        )
+        Exam.objects.create(kind=ExamKind.PRACTICAL, level=1, year=2023, **TIMINGS)
 
 
 @pytest.mark.django_db
 def test_kind_is_not_silently_theory():
-    exam = Exam(
-        level=1,
-        year=2023,
-    )
+    exam = Exam(level=1, year=2023)
     with pytest.raises(IntegrityError, match="ck_exam_kind_is_valid"):
         exam.save()
 
 
 @pytest.mark.django_db
 def test_invalid_kind_is_refused():
-    exam = Exam(
-        kind="INVALID",
-        level=1,
-        year=2023,
-    )
+    exam = Exam(kind="INVALID", level=1, year=2023)
     with pytest.raises(IntegrityError, match="ck_exam_kind_is_valid"):
         exam.save()
 
 
 @pytest.mark.django_db
 def test_exams_are_ordered_newest_year_first():
-    Exam.objects.create(
-        kind=ExamKind.PRACTICAL,
-        level=1,
-        year=2023,
-    )
-    Exam.objects.create(
-        kind=ExamKind.PRACTICAL,
-        level=1,
-        year=2024,
-    )
+    Exam.objects.create(kind=ExamKind.PRACTICAL, level=1, year=2023, **TIMINGS)
+    Exam.objects.create(kind=ExamKind.PRACTICAL, level=1, year=2024, **TIMINGS)
 
     exams = list(Exam.objects.all())
     assert exams[0].year == 2024
@@ -89,11 +59,7 @@ def test_exams_are_ordered_newest_year_first():
 
 @pytest.mark.django_db
 def test_a_theory_exam_has_one_component():
-    exam = Exam.objects.create(
-        kind=ExamKind.THEORY,
-        level=1,
-        year=2023,
-    )
+    exam = Exam.objects.create(kind=ExamKind.THEORY, level=1, year=2023)
     ExamComponent.objects.create(
         exam=exam,
         name="Theory Component",
@@ -116,11 +82,7 @@ def test_difference_steps_defaults_to_empty_when_omitted():
     # default=list belongs on the ArrayField itself, not on its base_field:
     # a per-element default is meaningless. Omitting the kwarg entirely is
     # what the base_field placement failed at, with a NOT NULL violation.
-    exam = Exam.objects.create(
-        kind=ExamKind.THEORY,
-        level=1,
-        year=2023,
-    )
+    exam = Exam.objects.create(kind=ExamKind.THEORY, level=1, year=2023)
     component = ExamComponent.objects.create(
         exam=exam,
         name="Theory Component",
@@ -136,11 +98,7 @@ def test_difference_steps_defaults_to_empty_when_omitted():
 
 @pytest.mark.django_db
 def test_a_practical_exam_has_four_components_per_aspect():
-    exam = Exam.objects.create(
-        kind=ExamKind.PRACTICAL,
-        level=1,
-        year=2023,
-    )
+    exam = Exam.objects.create(kind=ExamKind.PRACTICAL, level=1, year=2023, **TIMINGS)
     for position, aspect in enumerate(["DA", "DB", "AV", "EX"], start=1):
         ExamComponent.objects.create(
             exam=exam,
@@ -156,11 +114,7 @@ def test_a_practical_exam_has_four_components_per_aspect():
 
 @pytest.mark.django_db
 def test_a_second_component_for_the_same_aspect_is_refused():
-    exam = Exam.objects.create(
-        kind=ExamKind.PRACTICAL,
-        level=1,
-        year=2023,
-    )
+    exam = Exam.objects.create(kind=ExamKind.PRACTICAL, level=1, year=2023, **TIMINGS)
     ExamComponent.objects.create(
         exam=exam,
         name="Practical Component DA-1",
@@ -183,11 +137,7 @@ def test_a_second_component_for_the_same_aspect_is_refused():
 
 @pytest.mark.django_db
 def test_a_second_component_for_the_same_position_is_refused():
-    exam = Exam.objects.create(
-        kind=ExamKind.PRACTICAL,
-        level=1,
-        year=2023,
-    )
+    exam = Exam.objects.create(kind=ExamKind.PRACTICAL, level=1, year=2023, **TIMINGS)
     ExamComponent.objects.create(
         exam=exam,
         name="Practical Component DA-1",
@@ -210,11 +160,7 @@ def test_a_second_component_for_the_same_position_is_refused():
 
 @pytest.mark.django_db
 def test_marking_scheme_is_not_silently_choice():
-    exam = Exam.objects.create(
-        kind=ExamKind.PRACTICAL,
-        level=1,
-        year=2023,
-    )
+    exam = Exam.objects.create(kind=ExamKind.PRACTICAL, level=1, year=2023, **TIMINGS)
     with pytest.raises(IntegrityError, match="ck_component_marking_scheme_is_valid"):
         ExamComponent.objects.create(
             exam=exam,
@@ -227,11 +173,7 @@ def test_marking_scheme_is_not_silently_choice():
 
 @pytest.mark.django_db
 def test_deleting_an_exam_cascades_to_components():
-    exam = Exam.objects.create(
-        kind=ExamKind.PRACTICAL,
-        level=1,
-        year=2023,
-    )
+    exam = Exam.objects.create(kind=ExamKind.PRACTICAL, level=1, year=2023, **TIMINGS)
     component = ExamComponent.objects.create(
         exam=exam,
         name="Practical Component DA-1",
@@ -247,11 +189,7 @@ def test_deleting_an_exam_cascades_to_components():
 
 @pytest.mark.django_db
 def test_components_are_ordered_by_position():
-    exam = Exam.objects.create(
-        kind=ExamKind.PRACTICAL,
-        level=1,
-        year=2023,
-    )
+    exam = Exam.objects.create(kind=ExamKind.PRACTICAL, level=1, year=2023, **TIMINGS)
     component1 = ExamComponent.objects.create(
         exam=exam,
         name="Practical Component DA-1",
@@ -275,11 +213,7 @@ def test_components_are_ordered_by_position():
 
 @pytest.mark.django_db
 def test_a_choice_component_may_not_have_difference_steps():
-    exam = Exam.objects.create(
-        kind=ExamKind.PRACTICAL,
-        level=1,
-        year=2023,
-    )
+    exam = Exam.objects.create(kind=ExamKind.PRACTICAL, level=1, year=2023, **TIMINGS)
     with pytest.raises(IntegrityError, match="ck_component_steps_match_marking_scheme"):
         ExamComponent.objects.create(
             exam=exam,
@@ -293,11 +227,7 @@ def test_a_choice_component_may_not_have_difference_steps():
 
 @pytest.mark.django_db
 def test_a_numeric_component_must_have_difference_steps():
-    exam = Exam.objects.create(
-        kind=ExamKind.PRACTICAL,
-        level=1,
-        year=2023,
-    )
+    exam = Exam.objects.create(kind=ExamKind.PRACTICAL, level=1, year=2023, **TIMINGS)
     with pytest.raises(IntegrityError, match="ck_component_steps_match_marking_scheme"):
         ExamComponent.objects.create(
             exam=exam,
@@ -311,11 +241,7 @@ def test_a_numeric_component_must_have_difference_steps():
 
 @pytest.mark.django_db
 def test_a_theory_exam_cannot_have_two_aspectless_components():
-    exam = Exam.objects.create(
-        kind=ExamKind.THEORY,
-        level=1,
-        year=2023,
-    )
+    exam = Exam.objects.create(kind=ExamKind.THEORY, level=1, year=2023)
     ExamComponent.objects.create(
         exam=exam,
         name="Theory Component 1",

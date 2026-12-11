@@ -30,6 +30,7 @@ from questions.models import (
     QuestionBlock,
     Routine,
 )
+from tests.timings import TIMINGS
 
 
 def _with_grade_bands(component: ExamComponent) -> ExamComponent:
@@ -237,7 +238,7 @@ def test_items_come_back_in_position_order(django_user_model):
 @pytest.mark.django_db
 def test_the_marking_key_holds_the_expert_score_as_a_string(django_user_model):
     judge = django_user_model.objects.create_user(username="Judge Judy", password="x")
-    exam = Exam.objects.create(kind=ExamKind.PRACTICAL, level=1, year=2026)
+    exam = Exam.objects.create(kind=ExamKind.PRACTICAL, level=1, year=2026, **TIMINGS)
 
     apparatus = Apparatus.objects.create(name="Rope", position=1)
     routine = Routine.objects.create(

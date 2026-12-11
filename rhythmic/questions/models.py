@@ -27,6 +27,9 @@ class Routine(models.Model):
     video = models.FileField(
         upload_to="routines/", help_text="Upload a video file for the routine."
     )
+    video_seconds = models.PositiveIntegerField(
+        null=True, blank=True, help_text="Duration of the video in seconds."
+    )
 
     class Meta:
         ordering = ["apparatus__position", "label", "pk"]

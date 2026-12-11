@@ -5,6 +5,7 @@ from accounts.models import JudgeProfile, RosterEntry
 from exams.eligibility import Refusal
 from exams.enrolment import EnrolmentRefused, JudgeHasNoProfile, enrol
 from exams.models import Cycle, Exam, ExamKind, Sitting, Status
+from tests.timings import TIMINGS
 
 
 @pytest.fixture
@@ -26,7 +27,7 @@ def judge(django_user_model):
 
 
 def _practical(year):
-    return Exam.objects.create(level=1, year=year, kind=ExamKind.PRACTICAL)
+    return Exam.objects.create(level=1, year=year, kind=ExamKind.PRACTICAL, **TIMINGS)
 
 
 def _on_roster(year, levels=(1,)):

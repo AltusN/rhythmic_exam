@@ -16,6 +16,7 @@ from exams.models import (
 )
 from exams.tables import grade_bands_as_json
 from scoring import GradeBand
+from tests.timings import TIMINGS
 
 # Excellent is 80% for Difficulty and 90% for Artistry and Execution.
 DIFFICULTY_BANDS = (
@@ -63,7 +64,7 @@ def sitting(django_user_model):
     candidate = django_user_model.objects.create_user(
         username="candidate", password="x"
     )
-    exam = Exam.objects.create(level=1, year=2026, kind=ExamKind.PRACTICAL)
+    exam = Exam.objects.create(level=1, year=2026, kind=ExamKind.PRACTICAL, **TIMINGS)
     return Sitting.objects.create(judge=candidate, exam=exam)
 
 
@@ -73,7 +74,7 @@ def submitted_practical(django_user_model, cycle):
         username="practical-candidate", password="x"
     )
     JudgeProfile.objects.create(user=candidate, sagf_id="SAGF-0002")
-    exam = Exam.objects.create(level=1, year=2026, kind=ExamKind.PRACTICAL)
+    exam = Exam.objects.create(level=1, year=2026, kind=ExamKind.PRACTICAL, **TIMINGS)
     sitting = Sitting.objects.create(
         judge=candidate, exam=exam, status=Status.SUBMITTED
     )

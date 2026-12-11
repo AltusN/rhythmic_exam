@@ -20,6 +20,18 @@ class Exam(models.Model):
     kind = models.CharField(
         max_length=9, choices=ExamKind.choices, help_text="The kind of the exam"
     )
+    prep_seconds = models.PositiveSmallIntegerField(
+        null=True, blank=True, help_text="Preparation time in seconds"
+    )
+    lead_in_seconds = models.PositiveSmallIntegerField(
+        null=True, blank=True, help_text="Lead-in time in seconds"
+    )
+    score_seconds = models.PositiveSmallIntegerField(
+        null=True, blank=True, help_text="Scoring time in seconds"
+    )
+    grace_seconds = models.PositiveSmallIntegerField(
+        null=True, blank=True, help_text="Grace time in seconds"
+    )
 
     class Meta:
         ordering = ["-year", "level", "kind"]
@@ -32,6 +44,16 @@ class Exam(models.Model):
             models.CheckConstraint(
                 condition=models.Q(kind__in=ExamKind.values),
                 name="ck_exam_kind_is_valid",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(~models.Q(kind=ExamKind.PRACTICAL))
+                | models.Q(
+                    prep_seconds__isnull=False,
+                    lead_in_seconds__isnull=False,
+                    score_seconds__isnull=False,
+                    grace_seconds__isnull=False,
+                ),
+                name="ck_practical_exam_has_timings",
             ),
         ]
 

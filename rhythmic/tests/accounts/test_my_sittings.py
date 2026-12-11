@@ -7,6 +7,7 @@ from accounts.models import JudgeProfile
 from exams.models import ComponentResult, Exam, ExamKind, Sitting, Status
 from exams.models.certification import Certification, Source
 from exams.models.definition import Cycle
+from tests.timings import TIMINGS
 
 
 @pytest.fixture
@@ -46,11 +47,15 @@ def test_staff_are_sent_to_the_admin(client, django_user_model):
 @pytest.mark.django_db
 def test_a_judge_sees_only_their_own_sittings(client, judge_a, judge_b):
     Sitting.objects.create(
-        exam=Exam.objects.create(level=1, year=2097, kind=ExamKind.PRACTICAL),
+        exam=Exam.objects.create(
+            level=1, year=2097, kind=ExamKind.PRACTICAL, **TIMINGS
+        ),
         judge=judge_a,
     )
     Sitting.objects.create(
-        exam=Exam.objects.create(level=1, year=2098, kind=ExamKind.PRACTICAL),
+        exam=Exam.objects.create(
+            level=1, year=2098, kind=ExamKind.PRACTICAL, **TIMINGS
+        ),
         judge=judge_b,
     )
 
@@ -78,7 +83,9 @@ STATUS_WORDS = {
 @pytest.mark.django_db
 def test_each_status_reads_as_the_spec_says(client, judge_a, status, words):
     Sitting.objects.create(
-        exam=Exam.objects.create(level=1, year=2099, kind=ExamKind.PRACTICAL),
+        exam=Exam.objects.create(
+            level=1, year=2099, kind=ExamKind.PRACTICAL, **TIMINGS
+        ),
         judge=judge_a,
         status=status,
     )
@@ -95,7 +102,7 @@ def test_each_status_reads_as_the_spec_says(client, judge_a, status, words):
 
 @pytest.mark.django_db
 def test_no_result_is_shown_before_certification(client, judge_a, judge_b):
-    exam = Exam.objects.create(level=1, year=2100, kind=ExamKind.PRACTICAL)
+    exam = Exam.objects.create(level=1, year=2100, kind=ExamKind.PRACTICAL, **TIMINGS)
     sitting_a = Sitting.objects.create(
         exam=exam, judge=judge_a, status=Status.SUBMITTED
     )
@@ -140,7 +147,7 @@ def test_no_result_is_shown_before_certification(client, judge_a, judge_b):
 def test_a_certified_sitting_shows_its_category_and_aspects(
     django_user_model, client, judge_a
 ):
-    exam = Exam.objects.create(level=1, year=2101, kind=ExamKind.PRACTICAL)
+    exam = Exam.objects.create(level=1, year=2101, kind=ExamKind.PRACTICAL, **TIMINGS)
     sitting = Sitting.objects.create(exam=exam, judge=judge_a, status=Status.CERTIFIED)
 
     profile = JudgeProfile.objects.create(user=judge_a, sagf_id="SAGF-0001")
@@ -198,8 +205,12 @@ def test_a_certified_sitting_shows_its_category_and_aspects(
 
 @pytest.mark.django_db
 def test_newest_exam_comes_first(client, judge_a):
-    exam_old = Exam.objects.create(level=1, year=2097, kind=ExamKind.PRACTICAL)
-    exam_new = Exam.objects.create(level=1, year=2098, kind=ExamKind.PRACTICAL)
+    exam_old = Exam.objects.create(
+        level=1, year=2097, kind=ExamKind.PRACTICAL, **TIMINGS
+    )
+    exam_new = Exam.objects.create(
+        level=1, year=2098, kind=ExamKind.PRACTICAL, **TIMINGS
+    )
 
     Sitting.objects.create(exam=exam_old, judge=judge_a, status=Status.PENDING)
     Sitting.objects.create(exam=exam_new, judge=judge_a, status=Status.PENDING)

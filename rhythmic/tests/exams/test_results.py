@@ -17,6 +17,7 @@ from exams.models import (
     Sitting,
 )
 from questions.models import Apparatus, Aspect, Option, PracticalItem, Question, Routine
+from tests.timings import TIMINGS
 
 
 def _theory_exam_and_component(*, level: int) -> ExamComponent:
@@ -106,7 +107,7 @@ def test_a_component_percentage_is_the_mean_not_the_total(django_user_model):
 @pytest.mark.django_db
 def test_the_two_band_sets_grade_the_same_percentage_differently(django_user_model):
     judge = django_user_model.objects.create_user(username="judge", password="password")
-    exam = Exam.objects.create(kind=ExamKind.PRACTICAL, level=1, year=2026)
+    exam = Exam.objects.create(kind=ExamKind.PRACTICAL, level=1, year=2026, **TIMINGS)
 
     # 1 apparatus, 1 routine, 2 practical items (DA and AV)
     apparatus = Apparatus.objects.create(name="Rope", position=1)
@@ -180,7 +181,7 @@ def test_the_two_band_sets_grade_the_same_percentage_differently(django_user_mod
 @pytest.mark.django_db
 def test_a_practical_sitting_produces_four_component_results(django_user_model):
     judge = django_user_model.objects.create_user(username="judge", password="password")
-    exam = Exam.objects.create(kind=ExamKind.PRACTICAL, level=1, year=2026)
+    exam = Exam.objects.create(kind=ExamKind.PRACTICAL, level=1, year=2026, **TIMINGS)
 
     # 1 apparatus, 1 routine, 4 practical items (DA, DB, AV and EX)
     apparatus = Apparatus.objects.create(name="Rope", position=1)
@@ -286,7 +287,7 @@ def test_a_practical_sitting_produces_four_component_results(django_user_model):
 @pytest.mark.django_db
 def test_editing_a_grade_band_does_not_regrade_a_submitted_sitting(django_user_model):
     judge = django_user_model.objects.create_user(username="judge", password="password")
-    exam = Exam.objects.create(kind=ExamKind.PRACTICAL, level=1, year=2026)
+    exam = Exam.objects.create(kind=ExamKind.PRACTICAL, level=1, year=2026, **TIMINGS)
     apparatus = Apparatus.objects.create(name="Rope", position=1)
     routine = Routine.objects.create(
         apparatus=apparatus, label="R1", video="blocks/rope.mp4"
@@ -327,7 +328,7 @@ def test_editing_a_grade_band_does_not_regrade_a_submitted_sitting(django_user_m
 @pytest.mark.django_db
 def test_the_grade_uses_the_bands_frozen_at_start_of_sitting(django_user_model):
     judge = django_user_model.objects.create_user(username="judge", password="password")
-    exam = Exam.objects.create(kind=ExamKind.PRACTICAL, level=1, year=2026)
+    exam = Exam.objects.create(kind=ExamKind.PRACTICAL, level=1, year=2026, **TIMINGS)
     apparatus = Apparatus.objects.create(name="Rope", position=1)
     routine = Routine.objects.create(
         apparatus=apparatus, label="R1", video="blocks/rope.mp4"
@@ -369,7 +370,7 @@ def test_the_grade_uses_the_bands_frozen_at_start_of_sitting(django_user_model):
 @pytest.mark.django_db
 def test_component_results_are_ordered_by_component_position(django_user_model):
     judge = django_user_model.objects.create_user(username="judge", password="password")
-    exam = Exam.objects.create(kind=ExamKind.PRACTICAL, level=1, year=2026)
+    exam = Exam.objects.create(kind=ExamKind.PRACTICAL, level=1, year=2026, **TIMINGS)
     sitting = Sitting.objects.create(judge=judge, exam=exam)
 
     ComponentResult.objects.create(
@@ -408,7 +409,7 @@ def _two_aspect_practical_sitting(django_user_model):
     # Names that do not spell their aspect, so no assertion here can be satisfied by
     # reading the name back -- the aspect has to have been copied.
     judge = django_user_model.objects.create_user(username="judge", password="x")
-    exam = Exam.objects.create(kind=ExamKind.PRACTICAL, level=1, year=2026)
+    exam = Exam.objects.create(kind=ExamKind.PRACTICAL, level=1, year=2026, **TIMINGS)
     routine = Routine.objects.create(
         apparatus=Apparatus.objects.create(name="Rope", position=1),
         label="R1",

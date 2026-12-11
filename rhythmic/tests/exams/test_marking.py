@@ -17,6 +17,7 @@ from exams.models import (
     SittingItem,
 )
 from questions.models import Apparatus, Aspect, Option, PracticalItem, Question, Routine
+from tests.timings import TIMINGS
 
 
 def _theory_exam_and_component(*, level: int) -> ExamComponent:
@@ -106,7 +107,7 @@ def test_an_unanswered_item_scores_zero_but_is_not_absent(django_user_model):
 @pytest.mark.django_db
 def test_a_numeric_response_is_marked_through_the_marking_table(django_user_model):
     judge = django_user_model.objects.create_user(username="Judge Judy", password="x")
-    exam = Exam.objects.create(kind=ExamKind.PRACTICAL, level=1, year=2026)
+    exam = Exam.objects.create(kind=ExamKind.PRACTICAL, level=1, year=2026, **TIMINGS)
 
     apparatus = Apparatus.objects.create(name="Rope", position=1)
     routine = Routine.objects.create(
@@ -177,7 +178,7 @@ def test_a_numeric_response_is_marked_through_the_marking_table(django_user_mode
 
 def _practical_sitting(django_user_model):
     judge = django_user_model.objects.create_user(username="Judge Judy", password="x")
-    exam = Exam.objects.create(kind=ExamKind.PRACTICAL, level=1, year=2026)
+    exam = Exam.objects.create(kind=ExamKind.PRACTICAL, level=1, year=2026, **TIMINGS)
 
     apparatus = Apparatus.objects.create(name="Rope", position=1)
     routine = Routine.objects.create(

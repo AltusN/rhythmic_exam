@@ -34,7 +34,15 @@ def _load_apparatus():
 
 
 def _load_exam():
-    exam = Exam.objects.create(level=2, year=2099, kind=ExamKind.PRACTICAL)
+    exam = Exam.objects.create(
+        level=2,
+        year=2099,
+        kind=ExamKind.PRACTICAL,
+        prep_seconds=60,
+        lead_in_seconds=10,
+        score_seconds=10,
+        grace_seconds=15,
+    )
     difference_steps = [
         Decimal("0.00"),
         Decimal("0.30"),
@@ -160,6 +168,7 @@ def _load_items(apparatus, components):
                     b"placeholder, not a video",
                     name=f"sample-{name}.mp4",
                 ),
+                video_seconds=90,
             )
         )
 

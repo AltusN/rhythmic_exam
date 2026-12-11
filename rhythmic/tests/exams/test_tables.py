@@ -12,6 +12,7 @@ from exams.models import (
 )
 from exams.tables import build_grade_bands, build_marking_table
 from scoring.aggregate import grade
+from tests.timings import TIMINGS
 
 
 @pytest.mark.django_db
@@ -20,6 +21,7 @@ def test_legacy_single_row_scheme_builds():
         level=1,
         kind=ExamKind.PRACTICAL,
         year=2026,
+        **TIMINGS,
     )
     component = ExamComponent.objects.create(
         exam=exam,
@@ -69,6 +71,7 @@ def test_a_two_dimensional_table_builds():
         level=1,
         kind=ExamKind.PRACTICAL,
         year=2026,
+        **TIMINGS,
     )
     component = ExamComponent.objects.create(
         exam=exam,
@@ -128,6 +131,7 @@ def test_a_row_with_wrong_number_of_percentages_raises():
         level=1,
         kind=ExamKind.PRACTICAL,
         year=2026,
+        **TIMINGS,
     )
     component = ExamComponent.objects.create(
         exam=exam,
@@ -160,6 +164,7 @@ def test_difficulty_and_artistry_bands_differ():
         level=1,
         kind=ExamKind.PRACTICAL,
         year=2026,
+        **TIMINGS,
     )
     component_db = ExamComponent.objects.create(
         exam=exam,
@@ -221,6 +226,7 @@ def test_grade_bands_are_ordered_by_minimum():
         level=1,
         kind=ExamKind.PRACTICAL,
         year=2026,
+        **TIMINGS,
     )
     component = ExamComponent.objects.create(
         exam=exam,
