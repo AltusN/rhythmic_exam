@@ -48,6 +48,7 @@ EXAMS_TESTS = [
     "tests/exams/test_membership.py",
     "tests/exams/test_tables.py",
     "tests/exams/test_definition.py",
+    "tests/exams/test_timings.py",
     "tests/exams/test_sitting.py",
     "tests/exams/test_freeze.py",
     "tests/exams/test_marking.py",
@@ -324,6 +325,78 @@ MUTANTS = [
         "exams/migrations/0001_initial.py",
         'condition=models.Q(("kind__in", ["PRACTICAL", "THEORY"])),',
         'condition=models.Q(("level__gte", 0)),',
+    ),
+    (
+        # Replaces the whole condition with one that always holds, so every exam is
+        # accepted. Killed by each case of test_a_practical_exam_needs_all_four_timings:
+        # the exam with a missing timing saves and pytest.raises sees nothing.
+        "practical-timings-check-dropped",
+        "exams/migrations/0017_exam_timings.py",
+        'condition=models.Q(\n                    models.Q(("kind", "PRACTICAL"), _negated=True),\n'
+        "                    models.Q(\n"
+        '                        ("grace_seconds__isnull", False),\n'
+        '                        ("lead_in_seconds__isnull", False),\n'
+        '                        ("prep_seconds__isnull", False),\n'
+        '                        ("score_seconds__isnull", False),\n'
+        "                    ),\n"
+        '                    _connector="OR",\n'
+        "                ),",
+        'condition=models.Q(("level__gte", 0)),',
+    ),
+    (
+        # Takes grace_seconds out of the "all four set" arm. Only the grace case of
+        # the parametrized test sets that one field to None, so only it can notice.
+        "practical-timings-grace-unchecked",
+        "exams/migrations/0017_exam_timings.py",
+        '                        ("grace_seconds__isnull", False),\n',
+        "",
+    ),
+    (
+        # As above for lead_in_seconds: killed by the lead_in_seconds case alone.
+        "practical-timings-lead-in-unchecked",
+        "exams/migrations/0017_exam_timings.py",
+        '                        ("lead_in_seconds__isnull", False),\n',
+        "",
+    ),
+    (
+        # As above for prep_seconds: killed by the prep_seconds case alone.
+        "practical-timings-prep-unchecked",
+        "exams/migrations/0017_exam_timings.py",
+        '                        ("prep_seconds__isnull", False),\n',
+        "",
+    ),
+    (
+        # As above for score_seconds: killed by the score_seconds case alone.
+        "practical-timings-score-unchecked",
+        "exams/migrations/0017_exam_timings.py",
+        '                        ("score_seconds__isnull", False),\n',
+        "",
+    ),
+    (
+        # Un-negates the kind test, so the rule demands timings of every exam EXCEPT
+        # practicals. Killed from both sides: the four practical cases now save, and the
+        # theory exam is refused (Failing row ... THEORY, null, null, null, null).
+        "practical-timings-rule-inverted",
+        "exams/migrations/0017_exam_timings.py",
+        "_negated=True",
+        "_negated=False",
+    ),
+    (
+        # OR becomes AND: a theory exam would have to be "not practical AND all four
+        # set". Only test_a_theory_exam_needs_no_timings can see it, because a
+        # practical exam with a missing timing is still refused either way.
+        "practical-timings-or-becomes-and",
+        "exams/migrations/0017_exam_timings.py",
+        '_connector="OR"',
+        '_connector="AND"',
+    ),
+    (
+        # The sample routines must carry a length. NULL is the absence the runner has
+        # to refuse, so a loader that forgets it must fail a test, not a candidate.
+        "sample-video-length-null",
+        "exams/management/commands/load_samples.py",
+        "video_seconds=90",
+        "video_seconds=None",
     ),
     (
         "ordering-component",
