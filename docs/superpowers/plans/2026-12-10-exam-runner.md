@@ -117,6 +117,13 @@ rhythmic/tests/exams/                  test_timings.py, test_running.py, test_ru
   ruff. Step 5: commit `feat(exams): store the runner's timings and each video's length`.
   Body: why the server needs the length (it must not ask the browser how long a video is).
 
+**Existing rows (found 2026-12-11).** About 35 `Exam.objects.create(kind=...PRACTICAL)`
+calls in `tests/exams/` and `tests/accounts/` carry no timings, so the constraint turns
+them red. Give them one shared `TIMINGS` dict in `tests/timings.py` and pass `**TIMINGS`;
+do not add model `default=`s, which would be timings as Python literals. A development
+database already holding sample rows will refuse the migration: `flush`, `migrate`,
+`load_samples`.
+
 **Review gate (Claude).** Mutants: constraint dropped; one timing left off the constraint;
 a sample length left null. The walkthrough test's literals are unaffected: confirm it still
 passes.
