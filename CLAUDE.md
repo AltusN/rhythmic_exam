@@ -33,8 +33,9 @@ at the end, not that the app gets built fast.
 debugging code he has written. Part A of the judge-records plan (`172ec4a`…`7362203`)
 was written by Claude at his explicit request; it does not change the default.
 
-**`CLAUDE.md`, the specs and the plans are yours to commit.** Every commit containing
-code or tests is his.
+**`CLAUDE.md`, the specs, the plans and the mutation sweep (`tools/mutation_sweep.py`
+and its skill) are yours to commit, always.** Every other commit containing code or
+tests is his.
 
 ## Testing rules
 
@@ -147,8 +148,9 @@ and a two-category drop limit apply afterwards.
 ## The mutation sweep
 
 `tools/mutation_sweep.py` is the end-of-task gate in its `--changed` form; the bare run
-is for plan close. Run from `rhythmic/`, on committed code, and leave the tree alone
-while it runs. Any SURVIVED line is a stop. Details are in the `mutation-sweep` skill.
+is for plan close. Run from `rhythmic/`, on committed code. **Use `--jobs 3`:** it runs
+the last commit in throwaway worktrees, so work can continue; without it, leave the
+tree alone while it runs. Any SURVIVED line is a stop. Details are in the `mutation-sweep` skill.
 
 ## Commit messages
 

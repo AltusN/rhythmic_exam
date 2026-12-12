@@ -18,6 +18,11 @@ It breaks one claim at a time and checks that a test objects. A SURVIVED mutant 
 change to the code nobody noticed. It mutates the working tree: run it on committed code,
 and don't edit or run tests until it finishes.
 
+**`--jobs N` combines with any of the above** and lifts that restriction: it splits the
+mutants across N throwaway worktrees of the last commit, each with its own test
+database, then merges the remembered killers. It refuses uncommitted work under
+`rhythmic/`, because a worktree would not contain it.
+
 ## Gating cheaply: remembered killers and `--changed`
 
 Added 2026-11-08 (`36b3787`), when a gate passed thirty minutes. Measured: 85% of the run was
