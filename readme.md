@@ -27,6 +27,7 @@ rhythmic/              the system — Django project plus a framework-free core
   config/              Django settings and URLs
   tests/               one subdirectory per package
   tools/               mutation_sweep.py
+docs/developer-guide.md  a newcomer's path through the running system
 docs/schema.html       the database as built: tables, keys, and the rules no ERD shows
 docs/superpowers/
   specs/               design documents
@@ -89,13 +90,14 @@ Run these from `rhythmic/`, where the ruff rule set lives:
 Most tests need Postgres running. The `scoring/` tests do not.
 
 `tools/mutation_sweep.py` breaks the code one claim at a time and checks that some
-test notices. It runs on committed code, so commit first and leave the tree alone while
-it works. At the end of each task, run only the mutants the task's changes could
-affect; at the end of a plan, run the whole catalogue:
+test notices. It runs on committed code, so commit first. With `--jobs` it works in
+throwaway worktrees of the last commit and you can carry on meanwhile; without it, leave
+the tree alone until it finishes. At the end of each task, run only the mutants the
+task's changes could affect; at the end of a plan, run the whole catalogue:
 
 ```bash
-../.venv/bin/python tools/mutation_sweep.py --changed   # end of a task
-../.venv/bin/python tools/mutation_sweep.py             # end of a plan
+../.venv/bin/python tools/mutation_sweep.py --changed --jobs 3   # end of a task
+../.venv/bin/python tools/mutation_sweep.py --jobs 3             # end of a plan
 ```
 
 Any `SURVIVED` line means a change to the code that no test caught.
@@ -107,6 +109,9 @@ Being rebuilt from the ground up. The design is in
 including the findings from the old app that the rebuild exists to fix. Work is
 sequenced by the plans in `docs/superpowers/plans/`; the newest one is the
 current stage.
+
+A judge can sign in and see their sittings, but cannot yet sit an exam in the browser.
+That is the exam runner, the current stage.
 
 The Flask app under `legacy/` is kept for two things the rebuild still needs: the
 exam media, and the question templates to check new rendering against. It is not
