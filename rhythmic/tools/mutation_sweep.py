@@ -9,6 +9,10 @@ Run from `rhythmic/`:
     ../.venv/bin/python tools/mutation_sweep.py            # every mutant: plan close
     ../.venv/bin/python tools/mutation_sweep.py --changed  # the end-of-task gate
     ../.venv/bin/python tools/mutation_sweep.py name ...   # named mutants only
+    ../.venv/bin/python tools/mutation_sweep.py --jobs 3   # any of these, in parallel
+
+`--jobs` runs the last commit in throwaway worktrees, so it refuses uncommitted
+work, and this tree can be edited while it runs.
 
 Nothing is committed by this script: each source file is restored in a `finally`
 block, and the run ends by asserting `git status` is clean. SIGTERM is turned into
@@ -16,13 +20,20 @@ KeyboardInterrupt so that `finally` still runs when the sweep is killed; SIGKILL
 cannot be caught, so after one check `git status`.
 """
 
+import contextlib
 import importlib.util
 import json
+import os
 import pathlib
 import signal
 import subprocess
 import sys
+import tempfile
+import threading
 import time
+
+import psycopg
+from dotenv import dotenv_values
 
 RHYTHMIC = pathlib.Path(__file__).resolve().parent.parent
 PYTHON = RHYTHMIC.parent / ".venv" / "bin" / "python"
@@ -2569,8 +2580,8 @@ MUTANTS = [
     (
         "samples-exam-level-raised",
         "exams/management/commands/load_samples.py",
-        "level=2, year=2099",
-        "level=3, year=2099",
+        "level=2,\n        year=2099",
+        "level=3,\n        year=2099",
     ),
     (
         # enrol's Cycle.objects.for_year(2099) raises DoesNotExist. Nothing in Task 1 reads the cycle's years.
@@ -3087,6 +3098,132 @@ def report(
     )
 
 
+def print_summary(killed: int, survived: list[str], unapplied: list[str]) -> None:
+    print(f"\nkilled={killed} survived={len(survived)}")
+    for name in survived:
+        print(f"  SURVIVED  {name}")
+    for name in unapplied:
+        print(f"  UNAPPLIED {name}")
+
+
+def _relay(job: int, stream, lines: list[str]) -> None:
+    """Keep a worker's output and show it as it arrives."""
+    for line in stream:
+        lines.append(line.rstrip("\n"))
+        print(f"job {job} | {line}", end="", flush=True)
+
+
+def _drop_test_database(env: dict[str, str | None], name: str) -> None:
+    """Best effort: a leftover scratch database is clutter, never a wrong verdict."""
+    try:
+        with psycopg.connect(
+            dbname="postgres",
+            user=env["POSTGRES_USER"],
+            password=env["POSTGRES_PASSWORD"],
+            host=env.get("POSTGRES_HOST") or "127.0.0.1",
+            port=env.get("POSTGRES_PORT") or "5432",
+            autocommit=True,
+        ) as connection:
+            connection.execute(f'DROP DATABASE IF EXISTS "test_{name}"')
+    except psycopg.Error as error:
+        print(f"could not drop test_{name}: {error}")
+
+
+def run_parallel(names: list[str], jobs: int, state: dict, *, record: bool) -> int:
+    """Run `names` in `jobs` throwaway worktrees, each with its own test database.
+
+    A worktree holds the last commit and nothing else, so this tree can be edited
+    while the sweep runs. It also means uncommitted work would not be tested, which
+    is refused rather than reported as a verdict on code that never ran.
+    """
+    root = RHYTHMIC.parent
+    uncommitted = _git("status", "--porcelain", "--", ".", "../pytest.ini")
+    if uncommitted:
+        print(f"--jobs tests the last commit, so commit first:\n{uncommitted}")
+        return 2
+    # Read now: a commit made while the sweep runs has not been swept.
+    head = _git("rev-parse", "HEAD")
+    env = {**dotenv_values(root / ".env"), **os.environ}
+    env.pop("DJANGO_DEBUG", None)
+    shards = [shard for shard in (names[job::jobs] for job in range(jobs)) if shard]
+    workers = []
+    survived, unapplied = [], []
+    killed, broken = 0, False
+    started = time.monotonic()
+    with tempfile.TemporaryDirectory(prefix="sweep-") as scratch:
+        try:
+            for job, shard in enumerate(shards, start=1):
+                tree = pathlib.Path(scratch) / f"job{job}"
+                _git("worktree", "add", "--detach", "--quiet", str(tree), head)
+                database = f"{env['POSTGRES_DB']}_sweep{os.getpid()}_{job}"
+                worker = {"tree": tree, "shard": shard, "database": database}
+                workers.append(worker)
+                for untracked in (".env", ".venv"):
+                    if (root / untracked).exists():
+                        (tree / untracked).symlink_to(root / untracked)
+                if STATE_FILE.exists():
+                    (tree / "rhythmic" / STATE_FILE.name).write_text(
+                        STATE_FILE.read_text()
+                    )
+                worker["process"] = subprocess.Popen(
+                    [str(PYTHON), "tools/mutation_sweep.py", *shard],
+                    cwd=tree / "rhythmic",
+                    env={**env, "POSTGRES_DB": database},
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.STDOUT,
+                    text=True,
+                )
+                worker["lines"] = []
+                worker["relay"] = threading.Thread(
+                    target=_relay,
+                    args=(job, worker["process"].stdout, worker["lines"]),
+                )
+                worker["relay"].start()
+            for worker in workers:
+                returncode = worker["process"].wait()
+                worker["relay"].join()
+                lines = worker["lines"]
+                # A crash also exits 1, so the summary line is what proves it finished.
+                totals = [line for line in lines if line.startswith("killed=")]
+                if returncode not in (0, 1) or not totals:
+                    broken = True
+                    continue
+                killed += int(totals[-1].split()[0].removeprefix("killed="))
+                for line in lines:
+                    if line.startswith("  SURVIVED  "):
+                        survived.append(line.split()[-1])
+                    elif line.startswith("  UNAPPLIED "):
+                        unapplied.append(line.split()[-1])
+        finally:
+            for worker in workers:
+                process = worker.get("process")
+                if process and process.poll() is None:
+                    process.terminate()
+                    process.wait()
+                learned = worker["tree"] / "rhythmic" / STATE_FILE.name
+                if learned.exists():
+                    theirs = json.loads(learned.read_text())["killers"]
+                    for name in worker["shard"]:
+                        if name in theirs:
+                            state["killers"][name] = theirs[name]
+                        else:
+                            state["killers"].pop(name, None)
+                with contextlib.suppress(subprocess.CalledProcessError):
+                    _git("worktree", "remove", "--force", str(worker["tree"]))
+                _drop_test_database(env, worker["database"])
+            save_state(state)
+
+    print_summary(killed, survived, unapplied)
+    print(f"{len(shards)} jobs, {_clock(time.monotonic() - started)}")
+    if broken:
+        print("A JOB DID NOT FINISH: its mutants have no verdict.")
+        return 2
+    if record and not survived and not unapplied:
+        state["last_clean"] = head
+        save_state(state)
+    return 1 if survived or unapplied else 0
+
+
 def main() -> int:
     # `mutation_sweep.py name ...` runs only the named mutants -- for a review gate,
     # where the new entries are what is in question. The end-of-task run is still
@@ -3095,7 +3232,23 @@ def main() -> int:
     # `--changed` is the end-of-task gate: only the mutants this work can have
     # affected, measured from the last clean run. `--changed=REF` picks the base.
     signal.signal(signal.SIGTERM, signal.default_int_handler)
+    #
+    # `--jobs N` splits whichever of those was asked for across N worktrees.
     arguments = sys.argv[1:]
+    jobs = 1
+    for index, argument in enumerate(arguments):
+        flag, equals, value = argument.partition("=")
+        if flag != "--jobs":
+            continue
+        taken = 1
+        if not equals:
+            value, taken = "".join(arguments[index + 1 : index + 2]), 2
+        if not value.isdigit() or int(value) < 1:
+            print("--jobs needs a whole number, such as --jobs 3")
+            return 2
+        jobs = int(value)
+        del arguments[index : index + taken]
+        break
     changed_flags = [a for a in arguments if a.split("=")[0] == "--changed"]
     selected = set(arguments) - set(changed_flags)
     unknown = selected - {name for name, *_ in MUTANTS}
@@ -3114,6 +3267,9 @@ def main() -> int:
         changed = changed_files(base)
         chosen = [m for m in chosen if needs_running(m[0], m[1], killers, changed)]
         print(f"--changed against {base[:10]}: {len(chosen)} of {len(MUTANTS)} mutants")
+    if jobs > 1:
+        names = [mutant[0] for mutant in chosen]
+        return run_parallel(names, jobs, state, record=not selected)
     survived, unapplied = [], []
     ran = 0
     started = time.monotonic()
@@ -3169,11 +3325,7 @@ def main() -> int:
     if dirty:
         print(f"\nWARNING: working tree is not clean after the sweep:\n{dirty}")
 
-    print(f"\nkilled={ran - len(survived)} survived={len(survived)}")
-    for name in survived:
-        print(f"  SURVIVED  {name}")
-    for name in unapplied:
-        print(f"  UNAPPLIED {name}")
+    print_summary(ran - len(survived), survived, unapplied)
     if not selected and not survived and not unapplied:
         state["last_clean"] = _git("rev-parse", "HEAD")
         save_state(state)
