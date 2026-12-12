@@ -52,7 +52,8 @@ the tree. Don't pipe it through `head` either: that ends the run early.
 
 ## Scoping and the survivor guard
 
-**The sweep scopes each mutant to its app's tests, cheapest file first** (`86d24a4`). It ran
+**The sweep scopes each mutant to its app's tests** (`86d24a4`; the order within that
+scope is now likely killer first, see the end of this file). It ran
 everything for every mutant and had started exceeding two minutes. The cost turned out to be
 test selection, not the database — `--create-db` is only 0.6s dearer than `--reuse-db`, while
 `test_admin` is 3.9s and `test_preview` 2.4s against 0.3-0.8s for every other file. Scoping
@@ -60,9 +61,7 @@ took an exams mutant from 6.2s to 0.7s and the whole run to 82s, verdicts unchan
 
 **A mutant that survives its scope is re-run against everything before being reported**, and
 that guard is the point. A KILLED verdict holds whatever the scope, because a test objected;
-a SURVIVED verdict does not, because the killing test may not have run. Not parallelised
-deliberately: the sweep mutates files in the working tree, so concurrent workers would each
-need a git worktree and their own test database.
+a SURVIVED verdict does not, because the killing test may not have run.
 
 ## Where to mutate, and which mutants need a fresh database
 
@@ -136,8 +135,9 @@ IDs are relative to the rootdir, and the rootdir is the repository root because 
 where `pytest.ini` lives — so `tests/config/...` matched no item. After the fix all 21
 earlier migration mutants were still killed by real tests; only the new one survived.
 
-`mutation_sweep.py name ...` runs only the named mutants — for review gates. The bare
-command is still the end-of-task run, because only it can show an old mutant surviving.
+`mutation_sweep.py name ...` runs only the named mutants — for review gates. `--changed`
+is the end-of-task run; the bare command, for plan close, is the only one that re-checks
+every old mutant.
 
 ## A mutant can outlive its own restore, through bytecode
 

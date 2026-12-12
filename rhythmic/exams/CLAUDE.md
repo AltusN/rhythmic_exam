@@ -18,10 +18,9 @@ the tables as rows, with `exams/tables.py`
 adapting them into `scoring/`'s frozen dataclasses; `ComponentQuestion` and
 `ComponentPracticalItem` make membership explicit rows.
 
-**Part B has started — Task 6 landed, `e33870b`.** `Sitting` is judge · exam with a
-status defaulting to `PENDING`, nullable `started_at`/`submitted_at`/`certified_at`,
-a `certified_by` pointing at the official rather than the candidate, and
-`HistoricalRecords`.
+**Task 6 landed, `e33870b`.** `Sitting` is judge · exam with a status defaulting to
+`PENDING`, nullable `started_at`/`submitted_at`, and `HistoricalRecords`. Who certified
+it and when live on `Certification`, not on the sitting.
 
 **Task 7 landed, `7f1f824`.** `SittingItem` holds one foreign key, to its sitting;
 the component's name, position and marking scheme are **copied strings**, and the
@@ -54,9 +53,9 @@ covers a field added later, and an allow-list had already gone stale twice.
 **`Sitting` is locked down entirely** (decided 2026-09-25). The plan had given it a
 plain `SimpleHistoryAdmin`, which inherits every permission, so an official could set a
 `SUBMITTED` sitting back to `IN_PROGRESS` and `record_response` would accept answers
-into a paper already marked. The cost is that `certified_by`/`certified_at`/`outcome`
-cannot be set in the admin either — **certification belongs to the accounts plan as its
-own action**, not to a change form that also exposes `status`.
+into a paper already marked. **Certification is therefore its own action**, not a change
+form that also exposes `status`: the admin's `certify_view` calls
+`exams/certification.py`'s `certify`, which records a `Certification` row.
 
 **The review mutants found four guards no test reached** — add on all three models and
 delete on `Sitting` — plus the exam page's component inline. Every one was written
@@ -118,8 +117,7 @@ path for it to break.
 **F9 is closed, and closed by absence.** There is no level field on a membership row and no
 comparison to a candidate's level anywhere — selection is "the component's members", so
 legacy's `exam_level == user.level` has nothing to be written against. F10, F11 and F12
-went with the two-exam split and the dated exam. What remains for Part B is F1 and F2 at
-the freeze, F3 and F4 at marking, and F5 at the component percentage.
+went with the two-exam split and the dated exam.
 
 **F10 and F11 now have tests as well as a design.** A pending sitting *is* the
 enrolment, so a candidate who did not sit the practical has no practical sitting and
@@ -128,7 +126,7 @@ legacy's fabricated `"0"` has no field to occupy. Nothing constrains `(judge)` o
 migration mutants `unique-judge-sitting` and `unique-judge-exam-sitting` are what pin
 that absence, since a diff cannot show a constraint that was never written.
 
-**Still unguarded, and worth knowing before Part B.** `Exam.kind` and `ExamComponent.aspect`
+**Still unguarded.** `Exam.kind` and `ExamComponent.aspect`
 are unconnected: a `THEORY` exam with a `DA` component is representable and nothing objects,
 because a Postgres `CHECK` cannot reach across tables. `ExamComponent.marking_scheme` and
 `difference_steps` *are* paired, by `ck_component_steps_match_marking_scheme` — the first
